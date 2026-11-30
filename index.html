@@ -272,6 +272,18 @@ body.kiosk .shell{display:block} body.kiosk main#main{max-width:none;padding:14p
 .llevar .e{font-size:28px}
 .tag-llevar{display:inline-flex;align-items:center;gap:4px;background:#2F3439;color:#fff;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:8px;letter-spacing:.5px}
 .kllevar{background:#E8D9B0;color:#2B2410;border-radius:12px;padding:8px 12px;margin-top:10px;font-weight:800;font-size:17px;letter-spacing:1px;text-align:center}
+/* módulos en pruebas */
+.pruebas{background:repeating-linear-gradient(45deg,#F5EDDD,#F5EDDD 14px,#EFE3C8 14px,#EFE3C8 28px);color:#6E5220;border:1px solid #E2CF9F;border-radius:14px;padding:10px 14px;font-size:13.5px;margin-bottom:12px}
+body.kds .pruebas{background:repeating-linear-gradient(45deg,#3D3420,#3D3420 14px,#342C1B 14px,#342C1B 28px);color:#E2C27E;border-color:#5A4A2A}
+.seg3{display:inline-grid;grid-template-columns:repeat(3,1fr);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg3 button{border:0;background:transparent;padding:7px 12px;border-radius:9px;font-weight:700;font-size:13px;color:var(--muted);cursor:pointer}
+.seg3 button.on{background:#fff;color:var(--ink);box-shadow:var(--shadow-s)}
+.seg3 button.on.p{background:#F5EDDD;color:#8A6524} .seg3 button.on.a{background:var(--ok);color:#fff}
+.mas-panel{background:#1B1E22;border:1px solid #2E333A;border-radius:18px;padding:14px;margin-bottom:14px}
+.mas-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:10px}
+.mas-grid div{background:#272B31;border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.mas-grid b{color:#D9BC7A;font-size:26px;font-variant-numeric:tabular-nums}
+.mas-grid small{display:block;font-weight:500;color:#98A0AA;font-size:11.5px}
 /* ---------- historial ---------- */
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .stat{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px}
@@ -321,7 +333,7 @@ body.kds main#main{max-width:none}
 .prod-grid b{color:#D9BC7A;font-size:20px}
 
 /* ---------- servicio ---------- */
-.srv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.srv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
 .swipe{position:relative;border-radius:22px;overflow:hidden;touch-action:pan-y;user-select:none}
 .swipe .under{position:absolute;inset:0;display:flex;align-items:center;padding-left:24px;font-weight:800;font-size:18px;color:#fff;background:var(--ok)}
 .swipe .under.serve{background:var(--serve)}
@@ -387,7 +399,7 @@ body.kds .skel{background:#20242A}
    UTILIDADES
    ===================================================================== */
 const DEMO = !CONFIG.SUPABASE_URL;
-const APP_VERSION = 'v2.0 · 16-nov';
+const APP_VERSION = 'v3.1 · 30-nov';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -506,7 +518,7 @@ const ERR = {
   CORREO_INVALIDO: 'Revisa el formato del correo.', FOTO_REQUERIDA: 'Falta tu fotografía.', DATOS_INCOMPLETOS: 'Completa nombre y apellidos.',
   USUARIO_REQUERIDO: 'Elige un nombre de usuario.', PASSWORD_CORTA: 'La contraseña debe tener al menos 8 caracteres.',
   PASSWORD_ACTUAL: 'La contraseña actual no es correcta.', PASSWORD_REQUERIDA: 'Primero crea una contraseña.',
-  CORTE: 'Ya pasó la hora de corte para este tiempo de comida.', PEDIDO_EN_COCINA: 'La cocina ya tomó este pedido; ya no se puede editar.',
+  CORTE: 'Pasó la hora límite para este tiempo de comida. Haz tu pedido directamente en cocina.', PEDIDO_EN_COCINA: 'La cocina ya tomó este pedido; ya no se puede editar.',
   FECHA_PASADA: 'No se puede pedir para una fecha pasada.', NO_DISPONIBLE: 'Uno de los platos ya no está disponible ese día.',
   TIEMPO_INVALIDO: 'Ese tiempo de comida no está disponible.', TRANSICION_INVALIDA: 'Ese cambio de estado no está permitido.',
   SOLO_SERVICIO: 'Solo se puede editar cuando el pedido está listo o en servicio.', TIENE_PEDIDOS: 'Tiene pedidos registrados: mejor desactívelo.',
@@ -682,7 +694,14 @@ function drawAuthCard() {
         const r = await rpc('bistro_metodo_ingreso', { p_correo: L.correo });
         if (r.metodo === 'password') { L.paso = 'password'; drawAuthCard(); $('#lgPass').focus(); return; }
         await rpc('bistro_pin_solicitar', { p_correo: L.correo }); L.paso = 'pin'; drawAuthCard(); toast('Te enviamos un PIN. Revisa tu correo 📬', 'ok');
-      } catch (e) { toast(errMsg(e), 'err', 5000); btn.disabled = false; btn.textContent = 'Continuar →'; }
+      } catch (e) {
+        if (String(e.message) === 'NO_REGISTRADO') {
+          if (!correoPermitido(L.correo)) { toast(`Solo se pueden registrar correos ${dominiosTxt()}`, 'err', 5000); btn.disabled = false; btn.textContent = 'Continuar →'; return; }
+          Object.assign(R, { step: 1, correo: L.correo, foto: null, password: '', password2: '', acepto: false });
+          L.modo = 'registro'; drawAuthCard(); toast('Aún no tienes cuenta. Completa tus datos para crearla ✨', 'info', 5000); return;
+        }
+        toast(errMsg(e), 'err', 5000); btn.disabled = false; btn.textContent = 'Continuar →';
+      }
     };
     $('#lgNext').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
   }
@@ -755,17 +774,22 @@ function drawRegistro(c) {
     <div class="row mt" style="gap:16px"><img class="av" src="${R.foto}" style="width:92px;height:92px;border:4px solid var(--accent-soft)">
     <div><div class="b" style="font-size:18px">${esc(R.nombre)} ${esc(R.apellidos)}</div><div class="muted small">${esc(R.correo)}</div>
     <div class="chip mt" style="margin-top:8px">${R.metodo === 'pin' ? '📩 PIN por correo' : '🔑 Correo y contraseña'}</div></div></div>
-    <div class="why mt"><span class="e">⏳</span><div>Tu solicitud llegará a los administradores. Cuando la aprueben te avisaremos por correo y podrás hacer tu primer pedido.</div></div>`;
+    ${S.cfg.requiere_aprobacion ? '<div class="why mt"><span class="e">⏳</span><div>Tu solicitud llegará a los administradores. Cuando la aprueben te avisaremos por correo y podrás hacer tu primer pedido.</div></div>'
+      : `<div class="why mt"><span class="e">🚀</span><div>Al crear tu cuenta podrás ingresar de inmediato con ${R.metodo === 'pin' ? 'un PIN que llegará a tu correo' : 'tu correo y contraseña'}.</div></div>`}`;
+  if (R.step === 6) h = `<div class="success"><div class="big">✓</div><div class="reg-title">¡Tu cuenta está lista!</div>
+    <p class="muted">Bienvenido, ${esc(R.nombre)}. Ya puedes ingresar con ${R.metodo === 'pin' ? 'el PIN que enviaremos a tu correo' : 'tu correo y tu contraseña'}.</p>
+    <button class="btn acc block mt" id="rgEntrar">Ingresar ahora →</button></div>`;
   if (R.step === 5) h = `<div class="success"><div class="big">✓</div><div class="reg-title">¡Solicitud enviada!</div>
     <p class="muted">Gracias, ${esc(R.nombre)}. Un administrador revisará tu solicitud y te llegará un correo a <b>${esc(R.correo)}</b> cuando esté lista.</p>
     <button class="btn acc block mt" onclick="L.modo='ingresar';Object.assign(R,{step:1,foto:null,password:'',password2:''});drawAuthCard()">Volver al inicio</button></div>`;
 
-  c.innerHTML = R.step === 5 ? h : `
+  c.innerHTML = R.step >= 5 ? h : `
     <div class="seg"><button id="toLog">Ingresar</button><button class="on">Registrarme ✨</button></div>
     <div style="margin-top:16px">${pasos}</div><div class="step-anim">${h}</div>
     <div class="row mt2">${R.step > 1 ? '<button class="btn ghost" id="rgBack">←</button>' : ''}
-      <button class="btn acc grow" id="rgNext">${R.step === 4 ? 'Enviar solicitud 🚀' : 'Continuar →'}</button></div>`;
-  if (R.step === 5) return;
+      <button class="btn acc grow" id="rgNext">${R.step === 4 ? (S.cfg.requiere_aprobacion ? 'Enviar solicitud 🚀' : 'Crear mi cuenta 🚀') : 'Continuar →'}</button></div>`;
+  if (R.step === 6) $('#rgEntrar').onclick = () => { L.modo = 'ingresar'; L.paso = 'correo'; L.correo = R.correo; Object.assign(R, { step: 1, foto: null, password: '', password2: '' }); drawAuthCard(); $('#lgNext')?.click(); };
+  if (R.step >= 5) return;
   $('#toLog').onclick = () => { L.modo = 'ingresar'; drawAuthCard(); };
   if ($('#rgBack')) $('#rgBack').onclick = () => { guardarPaso(); R.step--; drawAuthCard(); };
   if (R.step === 2) Cam.bind(f => { R.foto = f; drawAuthCard(); });
@@ -792,9 +816,9 @@ function drawRegistro(c) {
       const b = $('#rgNext'); b.disabled = true; b.textContent = 'Enviando…';
       try {
         const r = await rpc('bistro_registrar', { p: { nombre: R.nombre, apellidos: R.apellidos, correo: R.correo, foto: R.foto, metodo: R.metodo, password: R.password } });
-        if (r.estado === 'activo') { toast('Eres el administrador inicial. ¡Ya puedes ingresar!', 'ok', 5000); L.modo = 'ingresar'; L.paso = 'correo'; L.correo = R.correo; R.step = 1; drawAuthCard(); return; }
+        if (r.estado === 'activo') { R.step = 6; confetti(); drawAuthCard(); return; }
         R.step = 5; confetti(); drawAuthCard(); return;
-      } catch (e) { toast(errMsg(e), 'err', 5000); b.disabled = false; b.textContent = 'Enviar solicitud 🚀'; return; }
+      } catch (e) { toast(errMsg(e), 'err', 5000); b.disabled = false; b.textContent = S.cfg.requiere_aprobacion ? 'Enviar solicitud 🚀' : 'Crear mi cuenta 🚀'; return; }
     }
     R.step++; drawAuthCard();
   };
@@ -854,24 +878,30 @@ const Cam = {
 const VIEWS = {
   pedir:     { label: 'Pedir',     icon: '🍽️', roles: null,         render: el => viewPedir(el) },
   historial: { label: 'Historial', icon: '🧾', roles: null,         render: el => viewHistorial(el) },
-  cocina:    { label: 'Cocina',    icon: '👩‍🍳', roles: ['cocina'],   render: el => viewCocina(el) },
-  servicio:  { label: 'Servicio',  icon: '🛎️', roles: ['servicio'], render: el => viewServicio(el) },
+  produccion:{ label: 'Producción', icon: '📊', roles: ['cocina'],  render: el => viewProduccion(el) },
   menu:      { label: 'Menú',      icon: '📋', roles: ['cocina'],   render: el => viewMenu(el) },
+  cocina:    { label: 'Cocina en vivo', icon: '👩‍🍳', roles: ['cocina'], modulo: 'modulo_cocina', render: el => viewCocina(el) },
+  servicio:  { label: 'Servicio',  icon: '🛎️', roles: ['servicio'], modulo: 'modulo_servicio', render: el => viewServicio(el) },
   admin:     { label: 'Admin',     icon: '⚙️', roles: ['admin'],    render: el => viewAdmin(el) },
   perfil:    { label: 'Perfil',    icon: '👤', roles: null,         render: el => viewPerfil(el) }
 };
+// Una vista se muestra si el usuario tiene el rol y, si es un módulo por etapa, no está apagado
+const visible = v => can(v.roles) && (!v.modulo || (S.cfg[v.modulo] || 'apagado') !== 'apagado');
+const modoPruebas = mod => S.cfg[mod] === 'pruebas';
+const bannerPruebas = mod => modoPruebas(mod) ? `<div class="pruebas">🧪 <b>MODO PRUEBAS</b> · Solo el personal ve esta pantalla. Los colaboradores no ven estos cambios y pueden seguir editando sus pedidos.</div>` : '';
 function route() {
   let v = (location.hash || '').replace('#', '').split('/')[0];
-  if (!VIEWS[v] || !can(VIEWS[v].roles)) v = 'pedir';
+  if (!VIEWS[v] || !visible(VIEWS[v])) v = 'pedir';
   clearTimers(); closeAllModals(); document.body.classList.remove('kds');
   if (v !== 'cocina' && v !== 'servicio') document.body.classList.remove('kiosk');
   S.view = v; renderShell(); VIEWS[v].render($('#main'));
 }
 function go(v) { if (location.hash === '#' + v) route(); else location.hash = v; }
 function renderShell() {
-  const u = S.user, navs = Object.entries(VIEWS).filter(([k, v]) => can(v.roles));
+  const u = S.user, navs = Object.entries(VIEWS).filter(([k, v]) => visible(v));
   const link = ([k, v]) => `<a href="#${k}" class="${S.view === k ? 'on' : ''}"><span class="i">${v.icon}</span><span>${v.label}</span></a>`;
-  const bottom = navs.filter(([k]) => k !== 'perfil').slice(0, 5);
+  const sinPerfil = navs.filter(([k]) => k !== 'perfil');
+  const bottom = sinPerfil.length > 5 ? sinPerfil.slice(0, 4) : sinPerfil, resto = sinPerfil.length > 5 ? sinPerfil.slice(4) : [];
   $('#app').innerHTML = `${DEMO ? '<div class="demo-bar"><b>MODO DEMO</b> · los correos se muestran como avisos en pantalla</div>' : ''}
   <div class="shell">
     <aside class="rail">
@@ -885,8 +915,13 @@ function renderShell() {
         <a href="#perfil">${fotoImg(u.id, u.nombre, u.apellidos, 'av', 38)}</a></header>
       <main id="main"></main>
     </div>
-    <nav class="bottomnav">${bottom.map(link).join('')}${navs.length > 5 ? '' : ''}</nav>
+    <nav class="bottomnav">${bottom.map(link).join('')}${resto.length ? `<a href="#" class="${resto.some(([k]) => k === S.view) ? 'on' : ''}" onclick="event.preventDefault();menuMas()"><span class="i">☰</span><span>Más</span></a>` : ''}</nav>
   </div>`;
+}
+function menuMas() {
+  const items = Object.entries(VIEWS).filter(([k, v]) => visible(v) && k !== 'perfil').slice(4);
+  openModal(`<div class="sheet-h"><h2>Más opciones</h2><button class="icon-btn" onclick="closeModal()">✕</button></div>
+    <div class="sheet-b"><div class="col">${items.map(([k, v]) => `<button class="btn ghost block" style="justify-content:flex-start" onclick="closeModal();go('${k}')">${v.icon} ${v.label}</button>`).join('')}</div></div>`);
 }
 const skeleton = (n = 3) => Array(n).fill('<div class="skel"></div>').join('');
 
@@ -983,7 +1018,7 @@ function drawMeals() {
     const grupos = platosDelDia(S.dia, t.id), ped = S.misPedidos.find(p => p.fecha === S.dia && p.tiempo_id === t.id);
     const corte = corteDe(t, S.dia), abierto = !corte || new Date() < corte;
     const falta = corte && abierto ? corte - new Date() : 0;
-    const corteTxt = !corte ? 'Sin hora de corte' : abierto ? (falta < 6 * 3600e3 ? `⏳ Cierra en ${dur(falta)}` : `Pide antes de ${hora12(t.hora_corte)}${t.dias_antes ? ` (${t.dias_antes} día${t.dias_antes > 1 ? 's' : ''} antes)` : ''}`) : `Corte: ${hora12(t.hora_corte)}`;
+    const corteTxt = !corte ? 'Sin hora de corte' : abierto ? (falta < 6 * 3600e3 ? `⏳ Cierra en ${dur(falta)}` : `Pide antes de ${hora12(t.hora_corte)}${t.dias_antes ? ` (${t.dias_antes} día${t.dias_antes > 1 ? 's' : ''} antes)` : ''}`) : `Hora límite: ${hora12(t.hora_corte)}`;
     let body = '';
     if (ped) {
       const it = ped.items, edit = ped.estado === 'pendiente' && abierto;
@@ -992,9 +1027,9 @@ function drawMeals() {
         ${ped.peticion ? `<div class="note">📝 ${esc(ped.peticion)}</div>` : ''}
         <div class="row sp mt"><span class="small muted">Pedido #${ped.numero}</span><b style="font-size:18px">${money(ped.total)}</b></div>
         ${edit ? `<div class="row mt"><button class="btn ghost sm" onclick="eliminarPedido('${ped.tiempo_id}')">🗑️ Quitar</button><button class="btn acc grow" onclick="abrirEditor('${t.id}')">✏️ Editar pedido</button></div>`
-          : `<div class="lockmsg" style="background:${tono}">${ped.estado === 'pendiente' ? '⏰ Ya pasó la hora de corte; tu pedido quedó registrado.' : ESTADOS[ped.estado].msg}</div>`}`;
+          : `<div class="lockmsg" style="background:${tono}">${ped.estado === 'pendiente' ? '⏰ Pasó la hora límite; tu pedido quedó registrado. Si necesitas cambiarlo, pídelo directamente en cocina.' : ESTADOS[ped.estado].msg}</div>`}`;
     } else if (!grupos.length) body = `<div class="muted small" style="padding:4px 0 6px">La cocina aún no publica el menú de este día. 👩‍🍳</div>`;
-    else if (!abierto) body = `<div class="lockmsg" style="background:var(--soft)">⏰ Ya pasó la hora de corte (${hora12(t.hora_corte)}).</div>`;
+    else if (!abierto) body = `<div class="lockmsg" style="background:var(--warn-soft)">⏰ Pasó la hora límite (${hora12(t.hora_corte)}). <b>Haz tu pedido directamente en cocina.</b></div>`;
     else body = `<div class="peek">${grupos.flatMap(g => g.platos.filter(p => p.tipo === 'principal')).slice(0, 6).map(p => `<span class="chip">${esc(p.nombre)}</span>`).join('')}</div>
         <button class="btn acc block" onclick="abrirEditor('${t.id}')">＋ Armar mi pedido</button>`;
     return `<div class="meal"><div class="meal-h"><span class="e">${t.emoji || '🍽️'}</span><div class="grow"><h3>${esc(t.nombre)} ${ped?.para_llevar ? '<span class="tag-llevar">🥡 PARA LLEVAR</span>' : ''}</h3><div class="tiny muted b">${corteTxt}</div></div>${ped ? badge(ped.estado) : ''}</div>
@@ -1188,16 +1223,16 @@ function revisarObligatorios() { if (S.user.debe_cambiar) forzarCambioPassword()
 /* =====================================================================
    COCINA · pantalla de pedidos (tipo comida rápida)
    ===================================================================== */
-const K = { fecha: null, tiempo: 'all', sonido: true, resumen: false, data: [], sig: '', known: null };
+const K = { fecha: null, tiempo: 'all', sonido: true, resumen: true, data: [], sig: '', known: null };
 async function viewCocina(el) {
   document.body.classList.add('kds');
   K.fecha = K.fecha && K.fecha >= hoy() ? K.fecha : hoy(); K.known = null; K.sig = '';
   if (!S.menu?.tiempos) { try { S.menu = await rpc('bistro_menu', { p_desde: hoy(), p_hasta: hoy() }); } catch (e) { } }
-  el.innerHTML = `<div class="kds-top">
+  el.innerHTML = `${bannerPruebas('modulo_cocina')}<div class="kds-top">
       <h1>👩‍🍳 Cocina</h1>
       <input type="date" class="kbtn" id="kFecha" value="${K.fecha}" min="${hoy()}">
       <div class="row wrap" style="gap:6px" id="kTiempos"></div>
-      <button class="kbtn" id="kRes">📊 Producción</button>
+      <button class="kbtn" id="kRes">🍲 Masivos</button>
       <button class="kbtn" id="kAgot">🚫 Agotados</button>
       <button class="kbtn" id="kSnd">${K.sonido ? '🔔' : '🔕'}</button>
       <button class="kbtn" id="kFull">⛶ Pantalla completa</button>
@@ -1226,7 +1261,7 @@ async function pollCocina() {
   if (S.view !== 'cocina') return;
   let data; try { data = await rpc('bistro_cola', { p_fecha: K.fecha }); } catch (e) { return; }
   const sig = JSON.stringify(data.map(p => [p.id, p.estado, p.modificado]));
-  const nuevos = K.known ? data.filter(p => !K.known.has(p.id)).map(p => p.id) : [];
+  const nuevos = K.known ? data.filter(p => !K.known.has(p.id) && p.items.some(esEspecial)).map(p => p.id) : [];
   K.known = new Set(data.map(p => p.id));
   if (sig === K.sig) return;
   K.sig = sig; K.data = data; K.fresh = new Set(nuevos);
@@ -1238,32 +1273,32 @@ function drawCocina() {
   $('#kTiempos').innerHTML = [`<button class="kchip ${K.tiempo === 'all' ? 'on' : ''}" onclick="K.tiempo='all';drawCocina()">Todos</button>`]
     .concat(ts.map(t => `<button class="kchip ${K.tiempo === t.id ? 'on' : ''}" onclick="K.tiempo='${t.id}';drawCocina()">${t.emoji || ''} ${esc(t.nombre)}</button>`)).join('');
   const d = K.data.filter(p => K.tiempo === 'all' || p.tiempo_id === K.tiempo);
+  // 1) Platos MASIVOS: solo totales (se preparan en volumen)
+  if (K.resumen) {
+    const tot = agregarItems(d, esMasivo), falta = agregarItems(d.filter(p => p.estado !== 'entregado'), esMasivo);
+    const f = new Map(falta.map(r => [r.tiempo + r.categoria + r.nombre, r.cant]));
+    $('#kProd').innerHTML = `<div class="mas-panel"><div class="row sp"><b style="font-size:18px;color:#fff">🍲 Platos masivos · total del día</b>
+      <span class="tt" style="color:#98A0AA">${d.length} pedidos · ${d.filter(p => p.estado === 'entregado').length} entregados</span></div>
+      <div class="mas-grid">${tot.map(r => `<div><span>${esc(r.nombre)}<small>${esc(r.categoria)} · faltan servir ${f.get(r.tiempo + r.categoria + r.nombre) || 0}</small></span><b>${r.cant}</b></div>`).join('') || '<span style="color:#6E757E">Sin platos masivos</span>'}</div></div>`;
+  } else $('#kProd').innerHTML = '';
+  // 2) Platos ESPECIALES: por persona
+  const esp = d.filter(p => p.items.some(esEspecial));
   const col = (cls, titulo, e, lista, fn) => `<div class="${cls}"><div class="kcol-h">${e} ${titulo}<span class="n">${lista.length}</span></div>
-    ${lista.length ? lista.map(fn).join('') : '<div class="empty" style="color:#7d736a">—</div>'}</div>`;
-  const items = p => {
-    const pr = p.items.filter(i => i.tipo === 'principal'), sd = p.items.filter(i => i.tipo !== 'principal');
-    return `<ul class="kitems">${pr.map(i => `<li><span class="q">${i.cantidad}×</span><span>${esc(i.nombre)}${i.nota ? `<span class="nt">↳ ${esc(i.nota)}</span>` : ''}</span></li>`).join('')}
-      ${sd.map(i => `<li class="ks"><span class="q">${i.cantidad}×</span><span>${esc(i.nombre)}${i.nota ? `<span class="nt">↳ ${esc(i.nota)}</span>` : ''}</span></li>`).join('')}</ul>
+    ${lista.length ? lista.map(fn).join('') : '<div class="empty" style="color:#6E757E">—</div>'}</div>`;
+  const items = p => `<ul class="kitems">${p.items.filter(esEspecial).map(i => `<li><span class="q">${i.cantidad}×</span><span>${esc(i.nombre)}${i.nota ? `<span class="nt">↳ ${esc(i.nota)}</span>` : ''}</span></li>`).join('')}</ul>
       ${p.peticion ? `<div class="knote">📝 ${esc(p.peticion)}</div>` : ''}
       ${p.para_llevar ? '<div class="kllevar">🥡 PARA LLEVAR</div>' : ''}`;
-  };
   const card = (p, acts, since) => `<div class="kcard ${K.fresh?.has(p.id) ? 'fresh' : ''}">
     <div class="kh">${fotoImg(p.usuario_id, p.nombre, p.apellidos, 'av', 54)}
       <div><div class="num">#${p.numero}</div><div class="who">${esc(p.nombre)} ${esc(p.apellidos)}</div><div class="tt">${p.tiempo_emoji || ''} ${esc(p.tiempo)}</div></div>
       ${since ? `<span class="timer" data-since="${since}"></span>` : ''}</div>
     ${items(p)}<div class="kact">${acts}</div></div>`;
-  if (K.resumen) {
-    const agg = {}; d.filter(p => ['pendiente', 'preparando'].includes(p.estado)).forEach(p => p.items.forEach(i => agg[i.nombre] = (agg[i.nombre] || 0) + i.cantidad));
-    $('#kProd').innerHTML = `<div class="prod"><div class="row sp"><b style="font-size:17px">📊 Por preparar (${K.tiempo === 'all' ? 'todos' : esc(ts.find(t => t.id === K.tiempo)?.nombre || '')})</b>
-      <span class="tt" style="color:#a99d92">${d.length} pedidos · ${d.filter(p => p.estado === 'entregado').length} entregados</span></div>
-      <div class="prod-grid">${Object.entries(agg).sort((a, b) => b[1] - a[1]).map(([n, q]) => `<div><span>${esc(n)}</span><b>${q}</b></div>`).join('') || '<span style="color:#7d736a">Nada pendiente 🎉</span>'}</div></div>`;
-  } else $('#kProd').innerHTML = '';
-  const enCola = d.filter(p => p.estado === 'pendiente'), prep = d.filter(p => p.estado === 'preparando');
-  const listos = d.filter(p => p.estado === 'listo').concat(d.filter(p => p.estado === 'sirviendo'));
-  $('#kBoard').innerHTML = `<div class="kds-cols">
+  const enCola = esp.filter(p => p.estado === 'pendiente'), prep = esp.filter(p => p.estado === 'preparando');
+  const listos = esp.filter(p => p.estado === 'listo').concat(esp.filter(p => p.estado === 'sirviendo'));
+  $('#kBoard').innerHTML = `<div class="row sp" style="margin:4px 0 10px"><b style="font-size:18px;color:#fff">⭐ Platos especiales · por persona</b></div><div class="kds-cols">
     ${col('kc-new', 'Nuevos', '🆕', enCola, p => card(p, `<button class="btn info" onclick="kEstado('${p.id}','preparando')">▶ Empezar</button><button class="btn ok" style="flex:.5" onclick="kEstado('${p.id}','listo')">✓</button>`, p.creado))}
-    ${col('kc-prep', 'Preparando', '🔥', prep, p => card(p, `<button class="btn ghost" style="flex:.35;color:#fff;border-color:#3a332d" onclick="kEstado('${p.id}','pendiente')">↩</button><button class="btn ok" onclick="kEstado('${p.id}','listo')">✓ Listo</button>`, p.t_preparando || p.creado))}
-    ${col('kc-done', 'Listos', '✅', listos, p => card(p, p.estado === 'listo' ? `<button class="btn ghost" style="color:#fff;border-color:#3a332d" onclick="kEstado('${p.id}','preparando')">↩ Volver a preparar</button>` : '<div class="tt" style="padding:8px 0">🛎️ En servicio</div>', null))}
+    ${col('kc-prep', 'Preparando', '🔥', prep, p => card(p, `<button class="btn ghost" style="flex:.35;color:#fff;border-color:#383E46" onclick="kEstado('${p.id}','pendiente')">↩</button><button class="btn ok" onclick="kEstado('${p.id}','listo')">✓ Listo</button>`, p.t_preparando || p.creado))}
+    ${col('kc-done', 'Listos', '✅', listos, p => card(p, p.estado === 'listo' ? `<button class="btn ghost" style="color:#fff;border-color:#383E46" onclick="kEstado('${p.id}','preparando')">↩ Volver a preparar</button>` : '<div class="tt" style="padding:8px 0">🛎️ En servicio</div>', null))}
   </div>`;
   $$('[data-since]').forEach(timerUpd);
 }
@@ -1294,7 +1329,7 @@ const V = { q: '', tiempo: 'all', data: [], sig: '', verEntregados: false };
 async function viewServicio(el) {
   V.sig = '';
   if (!S.menu?.tiempos) { try { S.menu = await rpc('bistro_menu', { p_desde: hoy(), p_hasta: hoy() }); } catch (e) { } }
-  el.innerHTML = `<div class="row wrap sp" style="gap:10px;margin-bottom:14px">
+  el.innerHTML = `${bannerPruebas('modulo_servicio')}<div class="row wrap sp" style="gap:10px;margin-bottom:14px">
       <h1 class="display" style="font-size:28px">🛎️ Servicio <span class="muted" style="font-size:16px;font-family:var(--body)">· ${cap(fLarga(hoy()))}</span></h1>
       <div class="row" style="gap:6px"><button class="btn ghost sm" onclick="pantallaCompleta()">⛶</button></div></div>
     <div class="row wrap" style="gap:8px;margin-bottom:6px"><input class="inp grow" style="max-width:340px" id="vQ" placeholder="🔎 Buscar por nombre o #" value="${esc(V.q)}">
@@ -1320,24 +1355,26 @@ function drawServicio() {
     .concat(ts.map(t => `<button class="chip ${V.tiempo === t.id ? 'on' : ''}" onclick="V.tiempo='${t.id}';drawServicio()">${t.emoji || ''} ${esc(t.nombre)}</button>`)).join('');
   const q = V.q.trim().toLowerCase().replace('#', '');
   const d = V.data.filter(p => (V.tiempo === 'all' || p.tiempo_id === V.tiempo) && (!q || `${p.nombre} ${p.apellidos}`.toLowerCase().includes(q) || String(p.numero) === q));
-  const listos = d.filter(p => p.estado === 'listo'), sirv = d.filter(p => p.estado === 'sirviendo');
-  const cocina = d.filter(p => ['pendiente', 'preparando'].includes(p.estado)), entreg = d.filter(p => p.estado === 'entregado');
+  // Por servir: listos de cocina + pedidos solo con platos masivos (no pasan por cocina)
+  const listos = d.filter(porServir), sirv = d.filter(p => p.estado === 'sirviendo');
+  const cocina = d.filter(p => tieneEsp(p) && ['pendiente', 'preparando'].includes(p.estado)), entreg = d.filter(p => p.estado === 'entregado');
+  const aServir = p => p.estado === 'listo' || p.estado === 'pendiente';
   const scard = p => `<div class="swipe" data-id="${p.id}" data-estado="${p.estado}">
-      <div class="under ${p.estado === 'listo' ? 'serve' : ''}">${p.estado === 'listo' ? '🛎️ Servir →' : '✓ Entregar →'}</div>
-      <div class="scard ${p.estado}">${fotoImg(p.usuario_id, p.nombre, p.apellidos, 'av', 92)}
-        <div class="grow"><div class="row sp"><span class="num">#${p.numero}</span>${badge(p.estado)}</div>
+      <div class="under ${aServir(p) ? 'serve' : ''}">${aServir(p) ? '🛎️ Servir →' : '✓ Entregar →'}</div>
+      <div class="scard ${p.estado === 'pendiente' ? 'listo' : p.estado}">${fotoImg(p.usuario_id, p.nombre, p.apellidos, 'av', 92)}
+        <div class="grow"><div class="row sp"><span class="num">#${p.numero}</span>${p.estado === 'pendiente' ? '<span class="badge st-listo">🍲 Por servir</span>' : badge(p.estado)}</div>
           <div class="nm">${esc(p.nombre)} ${esc(p.apellidos)}</div>${p.para_llevar ? '<span class="tag-llevar" style="margin-top:4px">🥡 PARA LLEVAR</span>' : ''}
-          <ul>${p.items.map(i => `<li>${i.cantidad}× ${esc(i.nombre)}</li>`).join('')}</ul>
+          <ul>${p.items.map(i => `<li>${i.cantidad}× ${esc(i.nombre)}${esEspecial(i) ? ' <span class="tiny" title="plato especial de cocina">⭐</span>' : ''}</li>`).join('')}</ul>
           ${p.peticion ? `<div class="note" style="margin-top:6px">📝 ${esc(p.peticion)}</div>` : ''}
-          <div class="hint">${p.estado === 'listo' ? 'Desliza → para empezar a servir' : 'Desliza → para entregar y cerrar'}</div></div></div></div>`;
+          <div class="hint">${aServir(p) ? 'Desliza → para empezar a servir' : 'Desliza → para entregar y cerrar'}</div></div></div></div>`;
   const mini = p => `<div class="srv-mini" onclick="detalleServicio('${p.id}')">${fotoImg(p.usuario_id, p.nombre, p.apellidos, 'av', 42)}
       <div class="grow"><b>#${p.numero}</b> ${esc(p.nombre)} ${esc(p.apellidos)}<div class="tiny muted">${p.items.map(i => `${i.cantidad}× ${esc(i.nombre)}`).join(', ')}</div></div>${badge(p.estado)}</div>`;
   $('#vBoard').innerHTML = `
-    <div class="sec-title" style="margin-top:4px"><h3>✅ Listos para servir · ${listos.length}</h3></div>
-    ${listos.length ? `<div class="srv-grid">${listos.map(scard).join('')}</div>` : '<div class="empty" style="padding:16px"><div class="e">☕</div>Nada listo por ahora</div>'}
+    <div class="sec-title" style="margin-top:4px"><h3>✅ Por servir · ${listos.length}</h3><span class="tiny muted">Plato del día, grill y demás masivos + especiales que la cocina ya terminó</span></div>
+    ${listos.length ? `<div class="srv-grid">${listos.map(scard).join('')}</div>` : '<div class="empty" style="padding:16px"><div class="e">☕</div>Nadie por servir en este momento</div>'}
     ${sirv.length ? `<div class="sec-title"><h3>🛎️ Sirviendo · ${sirv.length}</h3></div><div class="srv-grid">${sirv.map(scard).join('')}</div>` : ''}
-    <div class="sec-title"><h3>👩‍🍳 En cocina · ${cocina.length}</h3></div>
-    ${cocina.length ? `<div class="srv-grid">${cocina.map(mini).join('')}</div>` : '<p class="muted small">Sin pedidos en preparación.</p>'}
+    <div class="sec-title"><h3>👩‍🍳 Especiales en cocina · ${cocina.length}</h3></div>
+    ${cocina.length ? `<div class="srv-grid">${cocina.map(mini).join('')}</div>` : '<p class="muted small">Sin platos especiales en preparación.</p>'}
     <div class="sec-title"><h3>📦 Entregados · ${entreg.length}</h3><button class="btn ghost sm" onclick="V.verEntregados=!V.verEntregados;drawServicio()">${V.verEntregados ? 'Ocultar' : 'Ver'}</button></div>
     ${V.verEntregados ? `<div class="srv-grid">${entreg.map(mini).join('')}</div>` : ''}`;
   $$('.swipe').forEach(bindSwipe);
@@ -1350,7 +1387,7 @@ function bindSwipe(w) {
     if (x0 === null) return; x0 = null; card.style.transition = '';
     if (dx > w.offsetWidth * .42) {
       card.style.transform = `translateX(${w.offsetWidth}px)`;
-      const est = w.dataset.estado === 'listo' ? 'sirviendo' : 'entregado';
+      const est = ['listo', 'pendiente'].includes(w.dataset.estado) ? 'sirviendo' : 'entregado';
       await sEstado(w.dataset.id, est);
     } else { card.style.transform = ''; if (!moved) detalleServicio(w.dataset.id); }
   };
@@ -1375,7 +1412,7 @@ async function detalleServicio(id) {
   drawDetalle();
 }
 function drawDetalle() {
-  const p = D.p, editable = ['listo', 'sirviendo'].includes(p.estado), tot = D.items.reduce((a, i) => a + i.precio * i.cantidad, 0);
+  const p = D.p, editable = porServir(p) || p.estado === 'sirviendo', tot = D.items.reduce((a, i) => a + i.precio * i.cantidad, 0);
   $('#dBody').innerHTML = `<div class="center">
       <img class="bigav" data-uid="${p.usuario_id}" src="${S.fotos[p.usuario_id]?.src || avatarSVG(p.nombre, p.apellidos)}">
       <h2 class="display mt" style="font-size:26px">${esc(p.nombre)} ${esc(p.apellidos)}</h2>
@@ -1387,7 +1424,7 @@ function drawDetalle() {
     ${D.items.map((i, k) => `<div class="eitem ${i.agregado_servicio ? 'added' : ''}"><div class="grow"><b>${esc(i.nombre)}</b>${i.agregado_servicio ? ' <span class="tiny" style="color:#7a3db8">agregado</span>' : ''}${i.nota ? `<div class="tiny muted">${esc(i.nota)}</div>` : ''}<div class="tiny muted">${money(i.precio)} c/u</div></div>
       ${editable ? `<div class="step"><button onclick="dCant(${k},-1)">−</button><span>${i.cantidad}</span><button class="add" onclick="dCant(${k},1)">+</button></div>` : `<b>${i.cantidad}×</b>`}</div>`).join('') || '<p class="muted">Sin platos</p>'}
     <div class="row sp mt"><span class="muted">Total</span><b style="font-size:22px">${money(tot)}</b></div>
-    ${!editable && p.estado !== 'entregado' ? '<div class="lockmsg" style="background:var(--info-soft)">👩‍🍳 Este pedido aún está en cocina. Podrás modificarlo cuando esté listo.</div>' : ''}`;
+    ${!editable && p.estado !== 'entregado' ? '<div class="lockmsg" style="background:var(--info-soft)">👩‍🍳 El plato especial aún está en cocina. Podrás modificarlo cuando esté listo.</div>' : ''}`;
   const f = $('#dFoot');
   if (D.dirty) f.innerHTML = `<button class="btn ghost" onclick="D.items=D.p.items.map(i=>({...i}));D.dirty=false;drawDetalle()">Descartar</button><button class="btn acc grow" onclick="guardarServicio()">💾 Guardar cambios</button>`;
   else if (editable) f.innerHTML = `<div class="slider" id="dSlider"><div class="lbl">Desliza para entregar ✓</div><div class="knob">→</div></div>`;
@@ -1418,12 +1455,13 @@ function agregarItemServicio() {
 function addServ(id) {
   const p = S.menuHoy.platos.find(x => x.id === id), dp = S.menuHoy.disp.find(d => d.plato_id === id && d.fecha === hoy());
   const ex = D.items.find(i => i.plato_id === id && !i.nota);
-  if (ex) ex.cantidad++; else D.items.push({ plato_id: id, nombre: p.nombre, tipo: p.tipo, precio: Number(dp?.precio ?? p.precio), cantidad: 1, agregado_servicio: true });
+  const cat = S.menuHoy.categorias.find(c => c.id === p.categoria_id);
+  if (ex) ex.cantidad++; else D.items.push({ plato_id: id, nombre: p.nombre, tipo: p.tipo, precio: Number(dp?.precio ?? p.precio), cantidad: 1, agregado_servicio: true, preparacion: cat?.preparacion || 'masivo' });
   D.dirty = true; closeModal(); drawDetalle();
 }
 function addLibre() {
   const n = $('#libN').value.trim(); if (!n) return toast('Escribe qué se agrega', 'err');
-  D.items.push({ plato_id: null, nombre: n, tipo: 'extra', categoria: 'Adicional', precio: Number($('#libP').value || 0), cantidad: 1, agregado_servicio: true });
+  D.items.push({ plato_id: null, nombre: n, tipo: 'extra', categoria: 'Adicional', precio: Number($('#libP').value || 0), cantidad: 1, agregado_servicio: true, preparacion: 'masivo' });
   D.dirty = true; closeModal(); drawDetalle();
 }
 async function sLlevar(v) {
@@ -1431,11 +1469,192 @@ async function sLlevar(v) {
   try { const r = await rpc('bistro_servicio_llevar', { p_id: D.p.id, p_valor: v }); D.p = r; D.items = r.items.map(i => ({ ...i })); toast(v ? '🥡 Marcado para llevar' : 'Ya no es para llevar', 'ok'); drawDetalle(); }
   catch (e) { toast(errMsg(e), 'err'); }
 }
+function tieneEsp(p) { return p.tiene_especiales ?? p.items.some(esEspecial); }
+function porServir(p) { return p.estado === 'listo' || (p.estado === 'pendiente' && !tieneEsp(p)); }
 async function guardarServicio() {
   try {
-    const r = await rpc('bistro_servicio_editar', { p_id: D.p.id, p_items: D.items.map(i => ({ plato_id: i.plato_id, nombre: i.nombre, tipo: i.tipo, categoria: i.categoria, precio: i.precio, cantidad: i.cantidad, nota: i.nota, agregado_servicio: !!i.agregado_servicio })) });
+    const r = await rpc('bistro_servicio_editar', { p_id: D.p.id, p_items: D.items.map(i => ({ plato_id: i.plato_id, nombre: i.nombre, tipo: i.tipo, categoria: i.categoria, precio: i.precio, cantidad: i.cantidad, nota: i.nota, agregado_servicio: !!i.agregado_servicio, preparacion: i.preparacion })) });
     D.p = r; D.items = r.items.map(i => ({ ...i })); D.dirty = false; toast('Cambios guardados', 'ok'); drawDetalle();
   } catch (e) { toast(errMsg(e), 'err'); }
+}
+</script>
+<script>
+/* =====================================================================
+   EXCEL (.xlsx) sin librerías externas: OOXML mínimo + ZIP sin compresión
+   ===================================================================== */
+const XLSX = (() => {
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const enc = new TextEncoder();
+  function zip(files) {
+    const parts = [], central = []; let off = 0;
+    files.forEach(f => {
+      const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true);
+      h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(new Uint8Array(h.buffer), name, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), name);
+      off += 30 + name.length + data.length;
+    });
+    const csize = central.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  const x = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const col = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  // estilos: 0 normal · 1 encabezado · 2 título · 3 número · 4 total negrita · 5 subtítulo gris · 6 número negrita
+  const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>
+<fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+<font><b/><sz val="15"/><color rgb="FF2D4A6B"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF7D7A74"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF2D4A6B"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF4F2EE"/></patternFill></fill></fills>
+<borders count="2"><border/><border><bottom style="thin"><color rgb="FFE4E0D8"/></bottom></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="7">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" applyFont="1"/>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="3" fillId="3" borderId="0" applyFont="1" applyFill="1"/>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" applyFont="1"/>
+<xf numFmtId="164" fontId="3" fillId="3" borderId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>
+</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  function sheetXml(sh) {
+    const rows = sh.rows.map((r, ri) => `<row r="${ri + 1}">${r.map((cell, ci) => {
+      if (cell === null || cell === undefined || cell === '') return '';
+      const o = typeof cell === 'object' ? cell : { v: cell }, ref = col(ci) + (ri + 1);
+      const s = o.s ?? (typeof o.v === 'number' ? 3 : 0);
+      return typeof o.v === 'number' ? `<c r="${ref}" s="${s}"><v>${o.v}</v></c>` : `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${x(o.v)}</t></is></c>`;
+    }).join('')}</row>`).join('');
+    const cols = (sh.widths || []).map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+    const pane = sh.freeze ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : '';
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${pane}${cols ? `<cols>${cols}</cols>` : ''}<sheetData>${rows}</sheetData></worksheet>`;
+  }
+  function download(filename, sheets) {
+    const files = [
+      { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
+      { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+      { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${x(s.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+      { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+      { name: 'xl/styles.xml', data: STYLES },
+      ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s) }))
+    ];
+    const a = document.createElement('a'); a.href = URL.createObjectURL(zip(files)); a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  return { download };
+})();
+
+/* =====================================================================
+   PRODUCCIÓN (perfil cocina · etapa 1): resumen del día + descarga Excel
+   ===================================================================== */
+const PR = { fecha: null, tiempo: 'all', data: [], verTodos: false };
+const esMasivo = i => i.preparacion === 'masivo' && i.tipo !== 'empaque';
+const esEspecial = i => i.preparacion !== 'masivo' && i.tipo !== 'empaque';
+function agregarItems(peds, filtro) {
+  const m = new Map();
+  peds.forEach(p => p.items.filter(filtro).forEach(i => {
+    const k = p.tiempo + '|' + i.categoria + '|' + i.nombre;
+    const r = m.get(k) || { tiempo: p.tiempo, emoji: p.tiempo_emoji, categoria: i.categoria, nombre: i.nombre, tipo: i.tipo, cant: 0, llevar: 0 };
+    r.cant += i.cantidad; if (p.para_llevar) r.llevar += i.cantidad; m.set(k, r);
+  }));
+  // orden como en el menú: tiempo → categoría → platos principales primero
+  const M = S.menu || { tiempos: [], categorias: [] }, rk = new Map();
+  M.categorias.forEach(c => { const t = M.tiempos.find(x => x.id === c.tiempo_id); rk.set((t?.nombre || '') + '|' + c.nombre, (t?.orden || 0) * 1000 + (c.orden || 0)); });
+  const R = r => rk.get(r.tiempo + '|' + r.categoria) ?? 99999;
+  return [...m.values()].sort((a, b) => R(a) - R(b) || a.tiempo.localeCompare(b.tiempo) || a.categoria.localeCompare(b.categoria) || (a.tipo === 'principal' ? -1 : 1) - (b.tipo === 'principal' ? -1 : 1) || b.cant - a.cant);
+}
+async function viewProduccion(el) {
+  PR.fecha = PR.fecha || hoy();
+  if (!S.menu?.tiempos) { try { S.menu = await rpc('bistro_menu', { p_desde: hoy(), p_hasta: hoy() }); } catch (e) { } }
+  el.innerHTML = `<div class="row wrap sp" style="gap:10px">
+      <h1 class="display" style="font-size:28px">📊 Producción del día</h1>
+      <div class="row wrap" style="gap:8px"><input type="date" class="inp" style="width:auto" id="prF" value="${PR.fecha}">
+        <button class="btn ghost" onclick="cargarProduccion()">↻ Actualizar</button>
+        <button class="btn acc" onclick="excelProduccion()">⬇️ Descargar Excel</button></div></div>
+    <div class="row wrap mt" style="gap:6px" id="prT"></div>
+    <div id="prBody" class="mt">${skeleton(2)}</div>`;
+  $('#prF').onchange = e => { PR.fecha = e.target.value; cargarProduccion(); };
+  await cargarProduccion();
+  S.timers.push(setInterval(() => S.view === 'produccion' && cargarProduccion(true), 30000));
+}
+async function cargarProduccion(silencioso) {
+  try { PR.data = await rpc('bistro_cola', { p_fecha: PR.fecha }); } catch (e) { if (!silencioso) toast(errMsg(e), 'err'); return; }
+  drawProduccion(); cargarFotos(PR.data);
+}
+function drawProduccion() {
+  const ts = (S.menu?.tiempos || []).filter(t => t.activo !== false);
+  $('#prT').innerHTML = [`<button class="chip ${PR.tiempo === 'all' ? 'on' : ''}" onclick="PR.tiempo='all';drawProduccion()">Todos</button>`]
+    .concat(ts.map(t => `<button class="chip ${PR.tiempo === t.id ? 'on' : ''}" onclick="PR.tiempo='${t.id}';drawProduccion()">${t.emoji || ''} ${esc(t.nombre)}</button>`)).join('');
+  const d = PR.data.filter(p => PR.tiempo === 'all' || p.tiempo_id === PR.tiempo);
+  const mas = agregarItems(d, esMasivo), espTot = agregarItems(d, esEspecial);
+  const conEsp = d.filter(p => p.items.some(esEspecial));
+  const llevar = d.filter(p => p.para_llevar).length, empaques = d.reduce((a, p) => a + p.items.filter(i => i.tipo === 'empaque').reduce((b, i) => b + i.cantidad, 0), 0);
+  const grupoTabla = (rows, vacio) => {
+    if (!rows.length) return `<p class="muted small">${vacio}</p>`;
+    let last = '', h = '';
+    rows.forEach(r => { const g = r.tiempo + ' · ' + r.categoria; if (g !== last) { h += `<tr><td colspan="3" style="background:var(--soft);font-weight:800">${esc(r.emoji || '')} ${esc(g)}</td></tr>`; last = g; }
+      h += `<tr><td>${esc(r.nombre)}${r.tipo !== 'principal' ? ' <span class="typ">' + (r.tipo === 'guarnicion' ? 'acomp.' : 'adicional') + '</span>' : ''}</td><td class="n" style="font-size:18px;font-weight:800">${r.cant}</td><td class="n muted">${r.llevar ? '🥡 ' + r.llevar : ''}</td></tr>`; });
+    return `<div style="overflow:auto"><table class="tbl"><thead><tr><th>Plato</th><th class="n">Cantidad</th><th class="n">Para llevar</th></tr></thead><tbody>${h}</tbody></table></div>`;
+  };
+  $('#prBody').innerHTML = `
+    <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div class="stat"><div class="v">${d.length}</div><div class="l">Pedidos</div></div>
+      <div class="stat"><div class="v">${mas.reduce((a, r) => a + r.cant, 0)}</div><div class="l">Platos masivos</div></div>
+      <div class="stat"><div class="v">${espTot.reduce((a, r) => a + r.cant, 0)}</div><div class="l">Platos especiales</div></div>
+      <div class="stat"><div class="v">${llevar}</div><div class="l">Para llevar${empaques ? ` · ${empaques} empaques` : ''}</div></div></div>
+    <div class="grid2 mt" style="gap:16px;align-items:start">
+      <div class="card"><h3>🍲 Producción masiva</h3><p class="small muted" style="margin:4px 0 10px">Total de platos a preparar en volumen (no por persona).</p>${grupoTabla(mas, 'Sin platos masivos.')}</div>
+      <div class="card"><h3>⭐ Platos especiales · total</h3><p class="small muted" style="margin:4px 0 10px">Se preparan por persona (detalle abajo).</p>${grupoTabla(espTot, 'Sin platos especiales.')}</div>
+    </div>
+    <div class="sec-title"><h3>⭐ Especiales por persona · ${conEsp.length}</h3></div>
+    ${conEsp.length ? `<div class="srv-grid">${conEsp.map(p => `<div class="srv-mini" style="align-items:flex-start">${fotoImg(p.usuario_id, p.nombre, p.apellidos, 'av', 46)}
+      <div class="grow"><div><b>#${p.numero}</b> ${esc(p.nombre)} ${esc(p.apellidos)} ${p.para_llevar ? '<span class="tag-llevar">🥡</span>' : ''}</div>
+        <div class="tiny muted">${p.tiempo_emoji || ''} ${esc(p.tiempo)}</div>
+        <div class="small" style="margin-top:4px">${p.items.filter(esEspecial).map(i => `<b>${i.cantidad}×</b> ${esc(i.nombre)}${i.nota ? ` <span class="muted">(${esc(i.nota)})</span>` : ''}`).join('<br>')}</div>
+        ${p.peticion ? `<div class="note" style="margin-top:6px">📝 ${esc(p.peticion)}</div>` : ''}</div></div>`).join('')}</div>` : '<p class="muted small">No hay pedidos con platos especiales.</p>'}
+    <div class="sec-title"><h3>🛎️ Todos los pedidos (para servir) · ${d.length}</h3><button class="btn ghost sm" onclick="PR.verTodos=!PR.verTodos;drawProduccion()">${PR.verTodos ? 'Ocultar' : 'Ver'}</button></div>
+    ${PR.verTodos ? `<div style="overflow:auto"><table class="tbl"><thead><tr><th>#</th><th>Colaborador</th><th>Tiempo</th><th>Pedido</th><th>Petición</th><th class="n">Total</th></tr></thead><tbody>
+      ${d.map(p => `<tr><td>${p.numero}</td><td class="b">${esc(p.nombre)} ${esc(p.apellidos)}${p.para_llevar ? ' 🥡' : ''}</td><td>${esc(p.tiempo)}</td>
+        <td>${p.items.map(i => `${i.cantidad}× ${esc(i.nombre)}`).join('<br>')}</td><td>${esc(p.peticion || '')}</td><td class="n">${money(p.total)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+}
+function excelProduccion() {
+  const d = PR.data.filter(p => PR.tiempo === 'all' || p.tiempo_id === PR.tiempo);
+  if (!d.length) return toast('No hay pedidos para esa fecha', 'info');
+  const H = a => a.map(v => ({ v, s: 1 })), titulo = `${S.cfg.app_nombre || 'Bistró'} · ${cap(fLarga(PR.fecha))}`;
+  const filtroTxt = PR.tiempo === 'all' ? 'Todos los tiempos' : (S.menu?.tiempos || []).find(t => t.id === PR.tiempo)?.nombre || '';
+  const sub = `${filtroTxt} · generado ${new Date().toLocaleString('es-CR')}`;
+  // Hoja 1: resumen
+  const r1 = [[{ v: 'Producción del día — ' + titulo, s: 2 }], [{ v: sub, s: 5 }], [],
+    [{ v: 'PRODUCCIÓN MASIVA (total de platos)', s: 4 }, { v: '', s: 4 }, { v: '', s: 4 }, { v: '', s: 4 }, { v: '', s: 4 }], H(['Tiempo', 'Categoría', 'Plato', 'Cantidad', 'Para llevar'])];
+  const mas = agregarItems(d, esMasivo); mas.forEach(r => r1.push([r.tiempo, r.categoria, r.nombre, r.cant, r.llevar || '']));
+  r1.push([{ v: 'Total masivos', s: 4 }, { v: '', s: 4 }, { v: '', s: 4 }, { v: mas.reduce((a, r) => a + r.cant, 0), s: 6 }, { v: '', s: 4 }], []);
+  r1.push([{ v: 'PLATOS ESPECIALES (total; detalle por persona en la hoja 2)', s: 4 }, { v: '', s: 4 }, { v: '', s: 4 }, { v: '', s: 4 }, { v: '', s: 4 }], H(['Tiempo', 'Categoría', 'Plato', 'Cantidad', 'Para llevar']));
+  const esp = agregarItems(d, esEspecial); esp.forEach(r => r1.push([r.tiempo, r.categoria, r.nombre, r.cant, r.llevar || '']));
+  r1.push([{ v: 'Total especiales', s: 4 }, { v: '', s: 4 }, { v: '', s: 4 }, { v: esp.reduce((a, r) => a + r.cant, 0), s: 6 }, { v: '', s: 4 }], []);
+  const emp = d.reduce((a, p) => a + p.items.filter(i => i.tipo === 'empaque').reduce((b, i) => b + i.cantidad, 0), 0);
+  r1.push(['Pedidos', '', '', d.length], ['Pedidos para llevar', '', '', d.filter(p => p.para_llevar).length], ['Empaques', '', '', emp]);
+  // Hoja 2: especiales por persona
+  const r2 = [H(['#', 'Colaborador', 'Tiempo', 'Plato especial', 'Cantidad', 'Nota del plato', 'Para llevar', 'Petición especial'])];
+  d.forEach(p => p.items.filter(esEspecial).forEach(i => r2.push([p.numero, `${p.nombre} ${p.apellidos}`, p.tiempo, i.nombre, i.cantidad, i.nota || '', p.para_llevar ? 'Sí' : '', p.peticion || ''])));
+  // Hoja 3: pedidos para servir
+  const r3 = [H(['#', 'Colaborador', 'Tiempo', 'Platos masivos', 'Platos especiales', 'Para llevar', 'Petición especial', 'Total'])];
+  d.forEach(p => r3.push([p.numero, `${p.nombre} ${p.apellidos}`, p.tiempo,
+    p.items.filter(esMasivo).map(i => `${i.cantidad}× ${i.nombre}`).join('\n'), p.items.filter(esEspecial).map(i => `${i.cantidad}× ${i.nombre}${i.nota ? ' (' + i.nota + ')' : ''}`).join('\n'),
+    p.para_llevar ? 'Sí' : '', p.peticion || '', Number(p.total)]));
+  XLSX.download(`Bistro_pedidos_${PR.fecha}.xlsx`, [
+    { name: 'Resumen del día', rows: r1, widths: [14, 24, 44, 12, 12] },
+    { name: 'Especiales por persona', rows: r2, widths: [6, 28, 12, 40, 10, 28, 12, 36], freeze: 1 },
+    { name: 'Pedidos para servir', rows: r3, widths: [6, 28, 12, 40, 40, 12, 36, 12], freeze: 1 }]);
+  toast('Excel descargado ⬇️', 'ok');
 }
 </script>
 <script>
@@ -1531,7 +1750,7 @@ async function drawCatalogo() {
         <div class="tiny muted">${t.hora_corte ? `Corte ${hora12(t.hora_corte)}${t.dias_antes ? `, ${t.dias_antes} día(s) antes` : ' del mismo día'}` : 'Sin hora de corte'}</div></div>
         <button class="btn ghost sm" onclick="formCat('tiempo','${t.id}')">✏️</button><button class="btn soft sm" onclick="formCat('categoria',null,'${t.id}')">＋ Categoría</button></div>
       ${m.categorias.filter(c => c.tiempo_id === t.id).map(c => `<div class="tree-c">
-        <div class="row"><div class="grow"><b>${c.emoji || '🍴'} ${esc(c.nombre)}${c.activo === false ? ' <span class="badge st-inactivo">inactiva</span>' : ''}</b>${c.descripcion ? `<div class="tiny muted">${esc(c.descripcion)}</div>` : ''}</div>
+        <div class="row"><div class="grow"><b>${c.emoji || '🍴'} ${esc(c.nombre)} <span class="typ" style="${c.preparacion === 'masivo' ? 'background:var(--ok-soft);color:#3D6E54' : 'background:var(--warn-soft);color:#8A6524'}">${c.preparacion === 'masivo' ? '🍲 masiva' : '⭐ especial'}</span>${c.activo === false ? ' <span class="badge st-inactivo">inactiva</span>' : ''}</b>${c.descripcion ? `<div class="tiny muted">${esc(c.descripcion)}</div>` : ''}</div>
           <button class="btn ghost sm" onclick="formCat('categoria','${c.id}')">✏️</button><button class="btn soft sm" onclick="formCat('plato',null,'${c.id}')">＋ Plato</button></div>
         ${m.platos.filter(p => p.categoria_id === c.id).map(p => `<div class="pl-row ${p.activo === false ? 'inact' : ''}">
           <div class="grow"><b>${esc(p.nombre)}</b> <span class="typ">${TIPO[p.tipo]}</span>${p.descripcion ? `<div class="tiny muted">${esc(p.descripcion)}</div>` : ''}</div>
@@ -1550,7 +1769,11 @@ function formCat(tipo, id, padre) {
   if (tipo !== 'plato') campos += `<div><label class="f">Emoji</label><input class="inp" id="fcE" value="${esc(x.emoji || (tipo === 'tiempo' ? '🍽️' : '🍴'))}" maxlength="4"></div></div>`;
   if (tipo === 'tiempo') campos += `<div class="grid2"><div><label class="f">Hora de corte (vacío = sin corte)</label><input class="inp" type="time" id="fcH" value="${(x.hora_corte || '').slice(0, 5)}"></div>
     <div><label class="f">¿Cuándo es el corte?</label><select class="inp" id="fcD">${[0, 1, 2].map(n => `<option value="${n}" ${+x.dias_antes === n ? 'selected' : ''}>${n === 0 ? 'El mismo día' : n === 1 ? 'El día anterior' : '2 días antes'}</option>`).join('')}</select></div></div>`;
-  if (tipo === 'categoria') campos += `<label class="f">Descripción (opcional, la ven al pedir)</label><input class="inp" id="fcCd" value="${esc(x.descripcion || '')}" placeholder="Ej.: ₡5 500 · incluye ensalada verde">
+  if (tipo === 'categoria') campos += `<label class="f">¿Cómo la prepara la cocina?</label>
+    <div class="col" style="gap:8px">
+      <label class="method ${x.preparacion === 'masivo' ? 'on' : ''}" style="padding:12px"><input type="radio" name="fcPrep" value="masivo" ${x.preparacion === 'masivo' ? 'checked' : ''} style="accent-color:var(--accent)"> <b>🍲 Masiva</b> <span class="tiny muted">— la cocina ve el total de platos (plato del día, grill, vegetariano, guarniciones)</span></label>
+      <label class="method ${x.preparacion !== 'masivo' ? 'on' : ''}" style="padding:12px"><input type="radio" name="fcPrep" value="especial" ${x.preparacion !== 'masivo' ? 'checked' : ''} style="accent-color:var(--accent)"> <b>⭐ Especial</b> <span class="tiny muted">— la cocina la ve por persona</span></label></div>
+    <label class="f">Descripción (opcional, la ven al pedir)</label><input class="inp" id="fcCd" value="${esc(x.descripcion || '')}" placeholder="Ej.: ₡5 500 · incluye ensalada verde">
     <label class="f">Tiempo de comida</label><select class="inp" id="fcP">${m.tiempos.map(t => `<option value="${t.id}" ${(x.tiempo_id || padre) === t.id ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select>`;
   if (tipo === 'plato') campos += `<div><label class="f">Precio (${S.cfg.moneda || '₡'})</label><input class="inp" id="fcPr" type="number" inputmode="numeric" value="${x.precio ?? ''}"></div></div>
     <label class="f">Descripción (opcional)</label><input class="inp" id="fcDs" value="${esc(x.descripcion || '')}">
@@ -1568,7 +1791,7 @@ function formCat(tipo, id, padre) {
     if (!p.nombre) return toast('Falta el nombre', 'err');
     if (tipo !== 'plato') p.emoji = $('#fcE').value.trim();
     if (tipo === 'tiempo') { p.hora_corte = $('#fcH').value || null; p.dias_antes = +$('#fcD').value; }
-    if (tipo === 'categoria') { p.tiempo_id = $('#fcP').value; p.descripcion = $('#fcCd').value.trim(); }
+    if (tipo === 'categoria') { p.tiempo_id = $('#fcP').value; p.descripcion = $('#fcCd').value.trim(); p.preparacion = $('input[name=fcPrep]:checked')?.value || 'especial'; }
     if (tipo === 'plato') { p.precio = +$('#fcPr').value || 0; p.descripcion = $('#fcDs').value.trim(); p.tipo = $('#fcT').value; p.categoria_id = $('#fcP').value; }
     try { await rpc('bistro_catalogo_guardar', { p_tipo: tipo, p }); closeModal(); toast('Guardado', 'ok'); S.menu = null; drawCatalogo(); } catch (e) { toast(errMsg(e), 'err'); }
   };
@@ -1687,12 +1910,22 @@ async function drawConfig() {
       <label class="f">Subtítulo</label><input class="inp" id="cfSub" value="${esc(c.subtitulo)}">
       <div class="grid2"><div><label class="f">Color principal</label><input class="inp" type="color" id="cfCol" value="${c.color}" style="height:50px;padding:4px"></div>
         <div><label class="f">Moneda</label><input class="inp" id="cfMon" value="${esc(c.moneda)}"></div></div></div>
+    <div class="card" style="grid-column:1/-1"><h3>🧩 Módulos por etapa</h3>
+      <p class="small muted" style="margin:4px 0 12px">Etapa 1: los colaboradores piden y la cocina usa <b>Menú</b> y <b>Producción</b> (resumen + Excel). Los módulos se habilitan cuando el proceso madure.
+        En <b>Pruebas</b> solo el personal los ve; los colaboradores no ven estados ni se les bloquea el pedido.</p>
+      ${[['modulo_cocina', '👩‍🍳 Pantalla de cocina en vivo', 'Pedidos especiales por persona y totales masivos en pantalla, con estados (preparando / listo).'],
+         ['modulo_servicio', '🛎️ iPad de servicio', 'Foto de cada persona, deslizar para servir y entregar, agregar o quitar productos.']].map(([k, t, d]) => `
+        <div class="row wrap" style="gap:12px;padding:10px 0;border-top:1px solid var(--line)"><div class="grow" style="min-width:220px"><b>${t}</b><div class="tiny muted">${d}</div></div>
+          <div class="seg3" data-mod="${k}">${[['apagado', 'Apagado', ''], ['pruebas', 'Pruebas', 'p'], ['activo', 'Activo', 'a']].map(([v, l, cl]) => `<button type="button" class="${cl} ${(c[k] || 'apagado') === v ? 'on' : ''}" data-v="${v}" onclick="this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on')">${l}</button>`).join('')}</div></div>`).join('')}
+      <p class="tiny muted" style="margin:8px 0 0">El aviso “tu pedido está listo” solo se envía con la pantalla de cocina en <b>Activo</b>.</p></div>
     <div class="card"><h3>🔐 Sesiones y pedidos</h3>
       <div class="grid2"><div><label class="f">Duración de sesión (días)</label><input class="inp" type="number" id="cfSes" value="${c.sesion_dias}"></div>
         <div><label class="f">Vigencia del PIN (min)</label><input class="inp" type="number" id="cfPin" value="${c.pin_minutos}"></div></div>
       <label class="f">Dominios de correo permitidos para registrarse</label>
       <input class="inp" id="cfDom" value="${esc((c.dominios_permitidos || []).join(', '))}" placeholder="legrand.com, legrand-ext.com">
       <p class="tiny muted" style="margin:4px 0 0">Separados por coma. Obligatorio: al menos uno.</p>
+      <label class="row mt" style="gap:12px"><span class="switch"><input type="checkbox" id="cfApr" ${c.requiere_aprobacion ? 'checked' : ''}><span></span></span>
+        <span><b>Requerir aprobación de un administrador</b><div class="tiny muted">Apagado: quien se registra con un dominio permitido entra de inmediato.</div></span></label>
       <label class="f">Días de servicio</label><div class="row wrap" style="gap:6px">${DS.map((d, i) => `<label class="chip"><input type="checkbox" class="cfDS" value="${i + 1}" ${c.dias_servicio.includes(i + 1) ? 'checked' : ''} style="accent-color:var(--accent)"> ${d}</label>`).join('')}</div>
       <label class="f">Semanas futuras que se pueden pedir</label><select class="inp" id="cfSem">${[0, 1, 2, 3].map(n => `<option value="${n}" ${c.semanas_adelante === n ? 'selected' : ''}>${n === 0 ? 'Solo la semana actual' : `Actual + ${n}`}</option>`).join('')}</select>
       <label class="row mt" style="gap:12px"><span class="switch"><input type="checkbox" id="cfNot" ${c.notificar_listo ? 'checked' : ''}><span></span></span>
@@ -1714,7 +1947,8 @@ async function guardarConfig() {
   if (dominios.some(d => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d))) return toast(ERR.DOMINIO_INVALIDO, 'err');
   const p = { app_nombre: $('#cfNom').value.trim() || 'ASETICINO', subtitulo: $('#cfSub').value.trim(), color: $('#cfCol').value, moneda: $('#cfMon').value || '₡',
     logo: AD.logo || '', sesion_dias: +$('#cfSes').value || 60, pin_minutos: +$('#cfPin').value || 10, dias_servicio: $$('.cfDS').filter(c => c.checked).map(c => +c.value),
-    semanas_adelante: +$('#cfSem').value, dominios_permitidos: dominios, notificar_listo: $('#cfNot').checked, webhook_url: $('#cfWeb').value.trim(), app_url: $('#cfUrl').value.trim() };
+    semanas_adelante: +$('#cfSem').value, dominios_permitidos: dominios, requiere_aprobacion: $('#cfApr').checked,
+    modulo_cocina: $('[data-mod=modulo_cocina] button.on')?.dataset.v, modulo_servicio: $('[data-mod=modulo_servicio] button.on')?.dataset.v, notificar_listo: $('#cfNot').checked, webhook_url: $('#cfWeb').value.trim(), app_url: $('#cfUrl').value.trim() };
   try { await rpc('bistro_config_guardar', { p }); const r = await rpc('bistro_sesion'); S.cfg = r.config; aplicarMarca(); toast('Configuración guardada ✅', 'ok'); route(); } catch (e) { toast(errMsg(e), 'err'); }
 }
 async function probarCorreo() {
@@ -1774,7 +2008,7 @@ function csvReporte(tipo) {
    las funciones de Supabase (bistro_supabase.sql).
    ===================================================================== */
 const Demo = (() => {
-  const KEY = 'bistro_demo_v8';
+  const KEY = 'bistro_demo_v11';
   let db;
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Math.random().toString(36).slice(2) + Date.now().toString(36));
   const now = () => new Date().toISOString();
@@ -1784,12 +2018,14 @@ const Demo = (() => {
 
   function seed() {
     // Menú base (mismo que menu_inicial.sql)
-    const MENU_BASE = [{"nombre": "Desayuno", "emoji": "☀️", "corte": "06:00", "orden": 1, "cats": [{"nombre": "Desayuno", "emoji": "🍳", "desc": "Favor solicitar antes de las 6:00 a. m.", "items": [["Gallo pinto", "", 700, "principal"], ["Omelette sin olores", "", 1500, "principal"], ["Omelette con olores", "", 1500, "principal"], ["Empanada rellena de carne mechada", "", 1000, "principal"], ["Barra de frutas", "", 1150, "principal"], ["Plátano maduro", "", 200, "guarnicion"], ["Huevos revueltos", "", 500, "guarnicion"], ["Huevos fritos vuelta y vuelta", "", 500, "guarnicion"], ["Huevos fritos bien cocidos", "", 500, "guarnicion"], ["Huevos con tomate y cebolla", "", 500, "guarnicion"], ["Queso natural", "", 500, "guarnicion"], ["Queso frito", "", 500, "guarnicion"], ["Natilla", "", 500, "guarnicion"], ["Tortillas (2 und)", "", 200, "guarnicion"], ["Salchichón", "", 500, "guarnicion"]]}]}, {"nombre": "Almuerzo", "emoji": "🍛", "corte": "10:00", "orden": 2, "cats": [{"nombre": "Plato del día", "emoji": "🍲", "desc": "180 g – 200 g de proteína · ₡3 000", "items": [["Fajitas mixtas con cebolla y chile dulce salteadas", "Acompañadas de ensalada verde y una guarnición a elegir", 3000, "principal"], ["Vegetariano: huevos rellenos con aguacate", "Acompañados de ensalada verde y una guarnición a elegir", 3000, "principal"]]}, {"nombre": "A la plancha", "emoji": "🔥", "desc": "220 g – 250 g de proteína · incluye ensalada del día", "items": [["Pechuga de pollo", "", 3000, "principal"], ["Bistec de res", "", 3000, "principal"], ["Tilapia", "", 3000, "principal"]]}, {"nombre": "Arroz ejecutivo", "emoji": "🍤", "desc": "₡5 500 · incluye ensalada verde o especial del día y papas fritas", "items": [["Arroz con camarones", "", 5500, "principal"], ["Opción vegetariana: arroz jardinero mixto", "", 5500, "principal"]]}, {"nombre": "Mariscos", "emoji": "🦐", "desc": "₡5 500 · incluye ensalada verde o especial del día", "items": [["Ceviche de pescado", "Incluye chips", 5500, "principal"], ["Camarones en salsa de ajo", "Incluye pan de ajo", 5500, "principal"], ["Salmón", "Incluye patacones", 5500, "principal"]]}, {"nombre": "Pastas", "emoji": "🍝", "desc": "₡5 500 · incluye ensalada verde o especial del día", "items": [["Pasta con camarones en salsa roja", "Incluye pan de ajo", 5500, "principal"], ["Pasta con camarones en salsa blanca", "Incluye pan de ajo", 5500, "principal"], ["Opción vegetariana: ravioles de espinaca y queso", "", 5500, "principal"]]}, {"nombre": "Antojitos", "emoji": "🍔", "desc": "₡5 000", "items": [["Nachos mixtos (res y pollo)", "", 5000, "principal"], ["Hamburguesa de res (1/2 libra)", "Incluye papas fritas", 5000, "principal"], ["Opción vegetariana: hamburguesa vegetariana", "Incluye papas fritas", 5000, "principal"]]}, {"nombre": "Platillo tex mex", "emoji": "🌯", "desc": "₡5 500 · incluye ensalada verde", "items": [["Canasta de pollo", "", 5500, "principal"], ["Enchiladas de res", "", 5500, "principal"], ["Quesadillas mixtas (res y pollo)", "", 5500, "principal"]]}, {"nombre": "Ensalada del día", "emoji": "🥗", "desc": "", "items": [["Ensalada verde", "Lechuga, tomate, pepino y zanahoria", 900, "principal"], ["Ensalada caprese", "", 900, "principal"]]}, {"nombre": "Guarniciones a elegir", "emoji": "🍚", "desc": "", "items": [["Arroz blanco", "", 500, "guarnicion"], ["Frijoles rojos", "", 500, "guarnicion"], ["Chips", "", 200, "guarnicion"], ["Plátanos maduros", "", 200, "guarnicion"]]}, {"nombre": "Adicionales", "emoji": "➕", "desc": "", "items": [["Puré de ayote", "", 900, "extra"], ["Picadillo de chayote con zanahoria", "", 600, "extra"]]}]}, {"nombre": "Tarde", "emoji": "🥪", "corte": "14:00", "orden": 3, "cats": [{"nombre": "Paninis y sándwich", "emoji": "🥪", "desc": "Solo para las tardes · lechuga, tomate, queso fresco y salsas", "items": [["Panini de pollo", "", 1800, "principal"], ["Panini de roast beef", "", 1800, "principal"], ["Sándwich de jamón y queso", "Pan cuadrado", 1200, "principal"]]}]}];
+    const MENU_BASE = [{"nombre": "Desayuno", "emoji": "☀️", "corte": "06:00", "orden": 1, "cats": [{"nombre": "Desayuno", "emoji": "🍳", "desc": "Favor solicitar antes de las 6:00 a. m.", "items": [["Gallo pinto", "", 700, "principal"], ["Omelette sin olores", "", 1500, "principal"], ["Omelette con olores", "", 1500, "principal"], ["Empanada rellena de carne mechada", "", 1000, "principal"], ["Barra de frutas", "", 1150, "principal"], ["Plátano maduro", "", 200, "guarnicion"], ["Huevos revueltos", "", 500, "guarnicion"], ["Huevos fritos vuelta y vuelta", "", 500, "guarnicion"], ["Huevos fritos bien cocidos", "", 500, "guarnicion"], ["Huevos con tomate y cebolla", "", 500, "guarnicion"], ["Queso natural", "", 500, "guarnicion"], ["Queso frito", "", 500, "guarnicion"], ["Natilla", "", 500, "guarnicion"], ["Tortillas (2 und)", "", 200, "guarnicion"], ["Salchichón", "", 500, "guarnicion"]]}]}, {"nombre": "Almuerzo", "emoji": "🍛", "corte": "10:00", "orden": 2, "cats": [{"nombre": "Plato del día", "prep": "masivo", "emoji": "🍲", "desc": "180 g – 200 g de proteína · ₡3 000 · incluye ensalada verde; la guarnición se cobra aparte", "items": [["Fajitas mixtas con cebolla y chile dulce salteadas", "Incluye ensalada verde", 3000, "principal"], ["Vegetariano: huevos rellenos con aguacate", "Incluye ensalada verde", 3000, "principal"]]}, {"nombre": "A la plancha", "prep": "masivo", "emoji": "🔥", "desc": "220 g – 250 g de proteína · incluye ensalada del día", "items": [["Pechuga de pollo", "", 3000, "principal"], ["Bistec de res", "", 3000, "principal"], ["Tilapia", "", 3000, "principal"]]}, {"nombre": "Arroz ejecutivo", "emoji": "🍤", "desc": "₡5 500 · incluye ensalada verde o especial del día y papas fritas", "items": [["Arroz con camarones", "", 5500, "principal"], ["Opción vegetariana: arroz jardinero mixto", "", 5500, "principal"]]}, {"nombre": "Mariscos", "emoji": "🦐", "desc": "₡5 500 · incluye ensalada verde o especial del día", "items": [["Ceviche de pescado", "Incluye chips", 5500, "principal"], ["Camarones en salsa de ajo", "Incluye pan de ajo", 5500, "principal"], ["Salmón", "Incluye patacones", 5500, "principal"]]}, {"nombre": "Pastas", "emoji": "🍝", "desc": "₡5 500 · incluye ensalada verde o especial del día", "items": [["Pasta con camarones en salsa roja", "Incluye pan de ajo", 5500, "principal"], ["Pasta con camarones en salsa blanca", "Incluye pan de ajo", 5500, "principal"], ["Opción vegetariana: ravioles de espinaca y queso", "", 5500, "principal"]]}, {"nombre": "Antojitos", "emoji": "🍔", "desc": "₡5 000", "items": [["Nachos mixtos (res y pollo)", "", 5000, "principal"], ["Hamburguesa de res (1/2 libra)", "Incluye papas fritas", 5000, "principal"], ["Opción vegetariana: hamburguesa vegetariana", "Incluye papas fritas", 5000, "principal"]]}, {"nombre": "Platillo tex mex", "emoji": "🌯", "desc": "₡5 500 · incluye ensalada verde", "items": [["Canasta de pollo", "", 5500, "principal"], ["Enchiladas de res", "", 5500, "principal"], ["Quesadillas mixtas (res y pollo)", "", 5500, "principal"]]}, {"nombre": "Ensalada del día", "prep": "masivo", "emoji": "🥗", "desc": "", "items": [["Ensalada verde", "Lechuga, tomate, pepino y zanahoria", 900, "principal"], ["Ensalada caprese", "", 900, "principal"]]}, {"nombre": "Guarniciones a elegir", "prep": "masivo", "emoji": "🍚", "desc": "", "items": [["Arroz blanco", "", 500, "guarnicion"], ["Frijoles rojos", "", 500, "guarnicion"], ["Chips", "", 200, "guarnicion"], ["Plátanos maduros", "", 200, "guarnicion"]]}, {"nombre": "Adicionales", "prep": "masivo", "emoji": "➕", "desc": "", "items": [["Puré de ayote", "", 900, "extra"], ["Picadillo de chayote con zanahoria", "", 600, "extra"]]}]}, {"nombre": "Tarde", "emoji": "🥪", "corte": "14:00", "orden": 3, "cats": [{"nombre": "Paninis y sándwich", "emoji": "🥪", "desc": "Solo para las tardes · lechuga, tomate, queso fresco y salsas", "items": [["Panini de pollo", "", 1800, "principal"], ["Panini de roast beef", "", 1800, "principal"], ["Sándwich de jamón y queso", "Pan cuadrado", 1200, "principal"]]}]}];
     const tiempos = [], categorias = [], platos = [];
     MENU_BASE.forEach(t => { const tid = uid(); tiempos.push({ id: tid, nombre: t.nombre, emoji: t.emoji, hora_corte: t.corte + ':00', dias_antes: 0, orden: t.orden, activo: true });
-      t.cats.forEach((c, ci) => { const cid = uid(); categorias.push({ id: cid, tiempo_id: tid, nombre: c.nombre, emoji: c.emoji, descripcion: c.desc || null, orden: ci + 1, activo: true });
+      t.cats.forEach((c, ci) => { const cid = uid(); categorias.push({ id: cid, tiempo_id: tid, nombre: c.nombre, emoji: c.emoji, preparacion: c.prep || 'especial', descripcion: c.desc || null, orden: ci + 1, activo: true });
         c.items.forEach(([nombre, desc, precio, tipo], ii) => platos.push({ id: uid(), categoria_id: cid, nombre, descripcion: desc, precio, tipo, orden: ii + 1, activo: true })); }); });
     const T = { d: tiempos[0].id, a: tiempos[1].id };
+    const PREP = p => categorias.find(c => c.id === p.categoria_id)?.preparacion || 'especial';
+    const CATN = p => categorias.find(c => c.id === p.categoria_id)?.nombre || '';
     const users = [
       ['Kenneth', 'Sánchez', 'kenneth@empresa.com', 'kenneth', ['admin'], 'password', 210],
       ['María', 'Rojas', 'maria.rojas@empresa.com', null, ['cocina'], 'pin', 20],
@@ -1801,7 +2037,7 @@ const Demo = (() => {
       ['Andrés', 'Quesada', 'andres.quesada@empresa.com', null, [], 'pin', 260, 'pendiente'],
       ['Valeria', 'Mora', 'valeria.mora@empresa.com', 'vmora', [], 'password', 100, 'pendiente']
     ].map(([n, a, c, u, r, m, h, e]) => ({ id: uid(), nombre: n, apellidos: a, correo: c, usuario: u, password: u ? 'demo1234' : null, metodo: m, roles: r, estado: e || 'activo', foto: avatarSVG(n, a, h), foto_v: 1, debe_cambiar: false, ps: r.includes('admin') ? '24681357' : null, creado: now() }));
-    db = { seed: hoy(), cfg: { app_nombre: 'ASETICINO', subtitulo: 'Bistró', logo: null, color: '#2D4A6B', moneda: '₡', zona: 'America/Costa_Rica', sesion_dias: 60, pin_minutos: 10, dias_servicio: [1, 2, 3, 4, 5], semanas_adelante: 1, notificar_listo: false, webhook_url: '', app_url: '', empaque_activo: true, empaque_nombre: 'Empaque para llevar', empaque_precio: 200, empaque_modo: 'pedido', dominios_permitidos: ['empresa.com', 'legrand.com', 'legrand-ext.com'] },
+    db = { seed: hoy(), cfg: { app_nombre: 'ASETICINO', subtitulo: 'Bistró', logo: null, color: '#2D4A6B', moneda: '₡', zona: 'America/Costa_Rica', sesion_dias: 60, pin_minutos: 10, dias_servicio: [1, 2, 3, 4, 5], semanas_adelante: 1, notificar_listo: false, webhook_url: '', app_url: '', empaque_activo: true, empaque_nombre: 'Empaque para llevar', empaque_precio: 200, empaque_modo: 'pedido', dominios_permitidos: ['empresa.com', 'legrand.com', 'legrand-ext.com'], requiere_aprobacion: false, modulo_cocina: 'activo', modulo_servicio: 'activo' },
       usuarios: users, sesiones: {}, pins: {},
       tiempos, categorias, platos, disp: [], pedidos: [] };
     // menú publicado: esta semana y la próxima (todos los días)
@@ -1811,13 +2047,15 @@ const Demo = (() => {
     const f = hoy(), P = n => platos.find(p => p.nombre === n), U = n => users.find(u => u.nombre === n);
     const mk = (u, t, its, estado, pet, minAtras) => {
       const ped = { id: uid(), numero: db.pedidos.filter(p => p.fecha === f).length + 1, usuario_id: U(u).id, fecha: f, tiempo_id: t, estado, peticion: pet, total: 0, creado: new Date(Date.now() - minAtras * 60000).toISOString(), modificado: now(), editado_servicio: false,
-        t_preparando: estado !== 'pendiente' ? new Date(Date.now() - (minAtras - 2) * 60000).toISOString() : null, items: its.map(([n, q]) => { const p = P(n); return { id: uid(), plato_id: p.id, nombre: p.nombre, tipo: p.tipo, categoria: '', precio: p.precio, cantidad: q, nota: null }; }) };
+        t_preparando: estado !== 'pendiente' ? new Date(Date.now() - (minAtras - 2) * 60000).toISOString() : null, items: its.map(([n, q]) => { const p = P(n); return { id: uid(), plato_id: p.id, nombre: p.nombre, tipo: p.tipo, categoria: CATN(p), preparacion: PREP(p), precio: p.precio, cantidad: q, nota: null }; }) };
       ped.total = ped.items.reduce((a, i) => a + i.precio * i.cantidad, 0); db.pedidos.push(ped);
     };
-    mk('Carlos', T.a, [['Fajitas mixtas con cebolla y chile dulce salteadas', 1], ['Arroz blanco', 1]], 'listo', null, 22);
+    mk('Carlos', T.a, [['Fajitas mixtas con cebolla y chile dulce salteadas', 1], ['Arroz blanco', 1]], 'pendiente', null, 22);
     mk('Daniela', T.a, [['Bistec de res', 1], ['Frijoles rojos', 1]], 'sirviendo', 'Término medio', 25); db.pedidos.at(-1).para_llevar = true;
-    mk('José', T.a, [['Vegetariano: huevos rellenos con aguacate', 1], ['Ensalada verde', 1]], 'preparando', 'Sin cebolla, por favor', 11);
-    mk('Sofía', T.a, [['Tilapia', 1], ['Arroz blanco', 1], ['Puré de ayote', 1]], 'pendiente', 'Salsa aparte', 4);
+    mk('José', T.a, [['Camarones en salsa de ajo', 1], ['Ensalada verde', 1]], 'preparando', 'Sin cebolla, por favor', 11);
+    mk('Sofía', T.a, [['Nachos mixtos (res y pollo)', 1]], 'pendiente', 'Salsa aparte', 4);
+    mk('Kenneth', T.a, [['Salmón', 1]], 'listo', null, 15);
+    mk('María', T.a, [['Vegetariano: huevos rellenos con aguacate', 1], ['Chips', 1]], 'pendiente', null, 9);
     mk('Laura', T.a, [['Pasta con camarones en salsa blanca', 1]], 'pendiente', null, 2);
     mk('María', T.d, [['Gallo pinto', 1], ['Huevos revueltos', 1], ['Natilla', 1]], 'entregado', null, 240);
     // historial: consumos entregados de las últimas 3 semanas
@@ -1826,7 +2064,7 @@ const Demo = (() => {
       const d = addDays(new Date(), -i); if (isoDow(d) > 5) continue; const fd = ymd(d);
       users.filter(u => u.estado === 'activo').forEach((u, k) => {
         if ((i + k) % 3 === 0) return;
-        const its = menus[(i + k) % menus.length].map(([n, q]) => { const p = P(n); return { id: uid(), plato_id: p.id, nombre: p.nombre, tipo: p.tipo, categoria: '', precio: p.precio, cantidad: q, nota: null }; });
+        const its = menus[(i + k) % menus.length].map(([n, q]) => { const p = P(n); return { id: uid(), plato_id: p.id, nombre: p.nombre, tipo: p.tipo, categoria: CATN(p), preparacion: PREP(p), precio: p.precio, cantidad: q, nota: null }; });
         db.pedidos.push({ id: uid(), numero: db.pedidos.filter(x => x.fecha === fd).length + 1, usuario_id: u.id, fecha: fd, tiempo_id: T.a, estado: 'entregado', peticion: null, items: its, total: its.reduce((a, x) => a + x.precio * x.cantidad, 0), creado: d.toISOString(), modificado: d.toISOString(), editado_servicio: false });
       });
     }
@@ -1841,7 +2079,9 @@ const Demo = (() => {
   const cfgPub = () => { const { webhook_url, app_url, ...c } = db.cfg; return c; };
   const estadoErr = u => { if (!u) err('NO_REGISTRADO'); if (u.estado === 'pendiente') err('PENDIENTE'); if (u.estado === 'rechazado') err('RECHAZADO'); if (u.estado === 'inactivo') err('INACTIVO'); };
   const sesion = u => { const t = uid() + uid(); const exp = new Date(Date.now() + db.cfg.sesion_dias * 864e5).toISOString(); db.sesiones[t] = { uid: u.id, expira: exp }; save(); return { token: t, expira: exp, usuario: uj(u) }; };
-  const pj = p => { const t = db.tiempos.find(x => x.id === p.tiempo_id), u = db.usuarios.find(x => x.id === p.usuario_id); return { ...p, tiempo: t?.nombre, tiempo_emoji: t?.emoji, nombre: u.nombre, apellidos: u.apellidos, foto_v: u.foto_v }; };
+  const tieneEspD = p => (p.items || []).some(i => i.preparacion === 'especial');
+  const modActivo = () => db.cfg.modulo_cocina === 'activo' || db.cfg.modulo_servicio === 'activo';
+  const pj = p => { const t = db.tiempos.find(x => x.id === p.tiempo_id), u = db.usuarios.find(x => x.id === p.usuario_id); return { tiene_especiales: tieneEspD(p), ...p, tiempo: t?.nombre, tiempo_emoji: t?.emoji, nombre: u.nombre, apellidos: u.apellidos, foto_v: u.foto_v }; };
   const byEmail = c => db.usuarios.find(u => u.correo.toLowerCase() === String(c || '').trim().toLowerCase());
   const admins = () => db.usuarios.filter(u => u.roles.includes('admin') && u.estado === 'activo').map(u => u.correo).join('; ');
 
@@ -1859,8 +2099,10 @@ const Demo = (() => {
       const ex = byEmail(c); if (ex && ex.estado !== 'rechazado') err('CORREO_EXISTE');
       if (p.metodo === 'password' && (p.password || '').length < 8) err('PASSWORD_CORTA');
       if (ex) db.usuarios = db.usuarios.filter(u => u !== ex);
-      db.usuarios.push({ id: uid(), nombre: p.nombre.trim(), apellidos: p.apellidos.trim(), correo: c, usuario: null, password: p.metodo === 'password' ? p.password : null, metodo: p.metodo, roles: [], estado: 'pendiente', foto: p.foto, foto_v: 1, creado: now() });
-      save(); mail(admins(), `Nueva solicitud de registro · ${p.nombre} ${p.apellidos}`); return { ok: true, estado: 'pendiente' };
+      db.usuarios.push({ id: uid(), nombre: p.nombre.trim(), apellidos: p.apellidos.trim(), correo: c, usuario: null, password: p.metodo === 'password' ? p.password : null, metodo: p.metodo, roles: [], estado: db.cfg.requiere_aprobacion ? 'pendiente' : 'activo', foto: p.foto, foto_v: 1, creado: now() });
+      save();
+      if (!db.cfg.requiere_aprobacion) { mail(c, `¡Bienvenido a ${db.cfg.app_nombre}!`); return { ok: true, estado: 'activo' }; }
+      mail(admins(), `Nueva solicitud de registro · ${p.nombre} ${p.apellidos}`); return { ok: true, estado: 'pendiente' };
     },
     bistro_metodo_ingreso({ p_correo }) { const u = byEmail(p_correo); estadoErr(u); return { metodo: u.metodo === 'password' && u.password ? 'password' : 'pin' }; },
     bistro_pin_solicitar({ p_correo }) {
@@ -1919,41 +2161,43 @@ const Demo = (() => {
       const u = auth(p_token), t = db.tiempos.find(x => x.id === p.tiempo_id && x.activo !== false); if (!t) err('TIEMPO_INVALIDO');
       if (p.fecha < hoy()) err('FECHA_PASADA'); const c = corteDe(t, p.fecha); if (c && new Date() > c) err('CORTE');
       let ped = db.pedidos.find(x => x.usuario_id === u.id && x.fecha === p.fecha && x.tiempo_id === t.id);
-      if (ped && ped.estado !== 'pendiente') err('PEDIDO_EN_COCINA');
+      if (ped && ped.estado !== 'pendiente' && modActivo()) err('PEDIDO_EN_COCINA');
+      if (ped) Object.assign(ped, { estado: 'pendiente', t_preparando: null, t_listo: null, t_sirviendo: null, t_entregado: null });
       if (!p.items.length) { if (ped) db.pedidos = db.pedidos.filter(x => x !== ped); save(); return { eliminado: true }; }
       const items = p.items.map(i => {
         const pl = db.platos.find(x => x.id === i.plato_id), cat = pl && db.categorias.find(c => c.id === pl.categoria_id), d = db.disp.find(x => x.fecha === p.fecha && x.plato_id === i.plato_id);
         if (!pl || pl.activo === false || !d || cat.tiempo_id !== t.id) err('NO_DISPONIBLE'); if (d.agotado) err('AGOTADO:' + pl.nombre);
-        return { id: uid(), plato_id: pl.id, nombre: pl.nombre, tipo: pl.tipo, categoria: cat.nombre, precio: Number(d.precio ?? pl.precio), cantidad: Math.max(1, i.cantidad | 0), nota: i.nota || null };
+        return { id: uid(), plato_id: pl.id, nombre: pl.nombre, tipo: pl.tipo, categoria: cat.nombre, preparacion: cat.preparacion || 'especial', precio: Number(d.precio ?? pl.precio), cantidad: Math.max(1, i.cantidad | 0), nota: i.nota || null };
       });
       if (!ped) { ped = { id: uid(), numero: Math.max(0, ...db.pedidos.filter(x => x.fecha === p.fecha).map(x => x.numero)) + 1, usuario_id: u.id, fecha: p.fecha, tiempo_id: t.id, estado: 'pendiente', creado: now(), editado_servicio: false }; db.pedidos.push(ped); }
       const cf = db.cfg;
-      if (p.para_llevar && cf.empaque_activo) items.push({ id: uid(), plato_id: null, nombre: cf.empaque_nombre, tipo: 'empaque', categoria: 'Para llevar', precio: Number(cf.empaque_precio), cantidad: cf.empaque_modo === 'plato' ? Math.max(1, items.filter(i => i.tipo === 'principal').reduce((a, i) => a + i.cantidad, 0)) : 1, nota: null });
+      if (p.para_llevar && cf.empaque_activo) items.push({ id: uid(), plato_id: null, nombre: cf.empaque_nombre, tipo: 'empaque', categoria: 'Para llevar', preparacion: 'masivo', precio: Number(cf.empaque_precio), cantidad: cf.empaque_modo === 'plato' ? Math.max(1, items.filter(i => i.tipo === 'principal').reduce((a, i) => a + i.cantidad, 0)) : 1, nota: null });
       Object.assign(ped, { items, para_llevar: !!p.para_llevar, peticion: (p.peticion || '').trim() || null, total: items.reduce((a, i) => a + i.precio * i.cantidad, 0), modificado: now() });
       save(); return pj(ped);
     },
-    bistro_mis_pedidos({ p_token, p_desde, p_hasta }) { const u = auth(p_token); return db.pedidos.filter(p => p.usuario_id === u.id && p.fecha >= p_desde && p.fecha <= p_hasta).sort((a, b) => b.fecha.localeCompare(a.fecha)).map(pj); },
+    bistro_mis_pedidos({ p_token, p_desde, p_hasta }) { const u = auth(p_token); return db.pedidos.filter(p => p.usuario_id === u.id && p.fecha >= p_desde && p.fecha <= p_hasta).sort((a, b) => b.fecha.localeCompare(a.fecha)).map(pj).map(p => modActivo() ? p : { ...p, estado: 'pendiente' }); },
     bistro_cola({ p_token, p_fecha }) { req(auth(p_token), ['cocina', 'servicio']); return db.pedidos.filter(p => p.fecha === p_fecha).sort((a, b) => a.numero - b.numero).map(pj); },
     bistro_cambiar_estado({ p_token, p_id, p_estado }) {
       const u = auth(p_token), p = db.pedidos.find(x => x.id === p_id); if (!p) err('NO_EXISTE');
       const ck = u.roles.includes('admin') || u.roles.includes('cocina'), sv = u.roles.includes('admin') || u.roles.includes('servicio'), tr = p.estado + '>' + p_estado;
       const ok = (ck && ['pendiente>preparando', 'preparando>listo', 'pendiente>listo', 'preparando>pendiente', 'listo>preparando'].includes(tr)) || (sv && ['listo>sirviendo', 'sirviendo>entregado', 'listo>entregado', 'sirviendo>listo', 'entregado>sirviendo'].includes(tr));
-      if (!ok) err('TRANSICION_INVALIDA');
+      const okM = sv && !tieneEspD(p) && ['pendiente>sirviendo', 'pendiente>entregado', 'sirviendo>pendiente'].includes(tr);
+      if (!ok && !okM) err('TRANSICION_INVALIDA');
       p.estado = p_estado; p.modificado = now(); p['t_' + p_estado] = now(); if (p_estado !== 'entregado') p.t_entregado = null;
       if (p_estado === 'listo' && db.cfg.notificar_listo) { const us = db.usuarios.find(x => x.id === p.usuario_id); mail(us.correo, '¡Tu pedido está listo! 🍽️'); }
       save(); return pj(p);
     },
     bistro_servicio_editar({ p_token, p_id, p_items }) {
-      req(auth(p_token), ['servicio']); const p = db.pedidos.find(x => x.id === p_id); if (!['listo', 'sirviendo'].includes(p.estado)) err('SOLO_SERVICIO');
-      p.items = p_items.map(i => ({ id: uid(), ...i, precio: Number(i.precio) || 0, cantidad: Math.max(1, i.cantidad | 0) }));
-      p.total = p.items.reduce((a, i) => a + i.precio * i.cantidad, 0); p.editado_servicio = true; p.modificado = now(); if (p.estado === 'listo') p.estado = 'sirviendo';
+      req(auth(p_token), ['servicio']); const p = db.pedidos.find(x => x.id === p_id); if (!(['listo', 'sirviendo'].includes(p.estado) || (p.estado === 'pendiente' && !tieneEspD(p)))) err('SOLO_SERVICIO');
+      p.items = p_items.map(i => ({ id: uid(), ...i, preparacion: i.preparacion || 'masivo', precio: Number(i.precio) || 0, cantidad: Math.max(1, i.cantidad | 0) }));
+      p.total = p.items.reduce((a, i) => a + i.precio * i.cantidad, 0); p.editado_servicio = true; p.modificado = now(); if (['listo', 'pendiente'].includes(p.estado)) p.estado = 'sirviendo';
       save(); return pj(p);
     },
     bistro_servicio_llevar({ p_token, p_id, p_valor }) {
-      req(auth(p_token), ['servicio']); const p = db.pedidos.find(x => x.id === p_id), cf = db.cfg; if (!['listo', 'sirviendo'].includes(p.estado)) err('SOLO_SERVICIO');
+      req(auth(p_token), ['servicio']); const p = db.pedidos.find(x => x.id === p_id), cf = db.cfg; if (!(['listo', 'sirviendo'].includes(p.estado) || (p.estado === 'pendiente' && !tieneEspD(p)))) err('SOLO_SERVICIO');
       p.items = p.items.filter(i => i.tipo !== 'empaque');
-      if (p_valor && cf.empaque_activo) p.items.push({ id: uid(), plato_id: null, nombre: cf.empaque_nombre, tipo: 'empaque', categoria: 'Para llevar', precio: Number(cf.empaque_precio), cantidad: cf.empaque_modo === 'plato' ? Math.max(1, p.items.filter(i => i.tipo === 'principal').reduce((a, i) => a + i.cantidad, 0)) : 1, agregado_servicio: true });
-      p.para_llevar = !!p_valor; p.total = p.items.reduce((a, i) => a + i.precio * i.cantidad, 0); p.editado_servicio = true; if (p.estado === 'listo') p.estado = 'sirviendo'; p.modificado = now(); save(); return pj(p);
+      if (p_valor && cf.empaque_activo) p.items.push({ id: uid(), plato_id: null, nombre: cf.empaque_nombre, tipo: 'empaque', categoria: 'Para llevar', preparacion: 'masivo', precio: Number(cf.empaque_precio), cantidad: cf.empaque_modo === 'plato' ? Math.max(1, p.items.filter(i => i.tipo === 'principal').reduce((a, i) => a + i.cantidad, 0)) : 1, agregado_servicio: true });
+      p.para_llevar = !!p_valor; p.total = p.items.reduce((a, i) => a + i.precio * i.cantidad, 0); p.editado_servicio = true; if (['listo', 'pendiente'].includes(p.estado)) p.estado = 'sirviendo'; p.modificado = now(); save(); return pj(p);
     },
     bistro_empaque_guardar({ p_token, p }) { req(auth(p_token), ['cocina']); Object.assign(db.cfg, p); save(); return cfgPub(); },
     bistro_usuarios_listar({ p_token }) { req(auth(p_token), []); return db.usuarios.map(u => ({ ...uj(u), sesiones: Object.values(db.sesiones).filter(s => s.uid === u.id).length })).sort((a, b) => (b.estado === 'pendiente') - (a.estado === 'pendiente') || a.nombre.localeCompare(b.nombre)); },
