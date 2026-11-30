@@ -422,7 +422,7 @@ body.kds .skel{background:#20242A}
    UTILIDADES
    ===================================================================== */
 const DEMO = !CONFIG.SUPABASE_URL;
-const APP_VERSION = 'v3.6 · 30-nov';
+const APP_VERSION = 'v3.6.1 · 30-nov';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2132,7 +2132,7 @@ async function diagnosticoCorreo() {
 
 /* ---------- reporte de consumo ---------- */
 async function drawReporte() {
-  const now = new Date(); AD.rep = AD.rep || { desde: ymd(new Date(now.getFullYear(), now.getMonth(), 1)), hasta: hoy(), solo: true };
+  const now = new Date(); AD.rep = AD.rep || { desde: ymd(new Date(now.getFullYear(), now.getMonth(), 1)), hasta: hoy(), solo: S.cfg.modulo_servicio === 'activo' };
   const R2 = AD.rep;
   let rows; try { rows = await rpc('bistro_reporte', { p_desde: R2.desde, p_hasta: R2.hasta }); } catch (e) { $('#adBody').innerHTML = esc(errMsg(e)); return; }
   const data = R2.solo ? rows.filter(r => r.estado === 'entregado') : rows;
@@ -2142,7 +2142,7 @@ async function drawReporte() {
   $('#adBody').innerHTML = `<div class="row wrap" style="gap:10px;align-items:flex-end">
       <div><label class="f">Desde</label><input class="inp" type="date" id="rpD" value="${R2.desde}"></div>
       <div><label class="f">Hasta</label><input class="inp" type="date" id="rpH" value="${R2.hasta}"></div>
-      <label class="chk" style="height:50px;align-items:center"><input type="checkbox" id="rpS" ${R2.solo ? 'checked' : ''}> Solo entregados</label>
+      <label class="chk" style="height:50px;align-items:center"><input type="checkbox" id="rpS" ${R2.solo ? 'checked' : ''}> Solo entregados</label><span class="tiny muted" style="align-self:center;max-width:220px">${S.cfg.modulo_servicio === 'activo' ? '' : 'Etapa 1: sin el módulo Servicio activo no hay pedidos entregados; se cuentan todos.'}</span>
       <button class="btn acc" onclick="AD.rep={desde:$('#rpD').value,hasta:$('#rpH').value,solo:$('#rpS').checked};drawReporte()">Aplicar</button>
       <div class="grow"></div><button class="btn ghost" onclick="csvReporte('resumen')">⬇️ CSV resumen</button><button class="btn ghost" onclick="csvReporte('detalle')">⬇️ CSV detalle</button></div>
     <div class="stats mt"><div class="stat"><div class="v">${money(tot)}</div><div class="l">Consumo total</div></div><div class="stat"><div class="v">${data.length}</div><div class="l">Pedidos</div></div><div class="stat"><div class="v">${lista.length}</div><div class="l">Personas</div></div></div>
