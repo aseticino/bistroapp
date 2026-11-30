@@ -363,6 +363,23 @@ table.matrix{border-collapse:separate;border-spacing:0;width:100%;min-width:640p
 .matrix th.pl{text-align:left;position:sticky;left:0;background:#fff;z-index:1;min-width:190px;cursor:pointer;font-weight:600}
 .matrix thead th.pl{z-index:3}
 .matrix tr.grp td{background:var(--soft);text-align:left;font-weight:800;position:sticky;left:0}
+.matrix tr.tgrp td{background:var(--accent);color:#fff;text-align:left;padding:10px 14px;position:sticky;left:0}
+.matrix tr.tgrp td .muted{color:#c9d3df!important}
+.matrix tr.tgrp .btn.soft{background:rgba(255,255,255,.16);color:#fff}
+.matrix tr.cgrp th,.matrix tr.cgrp td{background:var(--soft);border-top:2px solid var(--line)}
+.fer-chk{display:flex;align-items:center;justify-content:center;gap:4px;font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:4px;cursor:pointer;white-space:nowrap}
+.fer-chk input{width:14px;height:14px;accent-color:#B8893A}
+.matrix th.fer-th{background:#F5EDDD}
+.matrix td.fer-td{background:repeating-linear-gradient(45deg,#F8F1E2,#F8F1E2 8px,#F1E6CD 8px,#F1E6CD 16px)}
+.day.fer{background:#F5EDDD;border-color:#E2CF9F;color:#8A6524}
+.day.fer.on{background:#B8893A;border-color:#B8893A;color:#fff}
+.day.fer .dots:after{content:"🎌";font-size:11px;line-height:6px}
+.estado-sem{border-radius:14px;padding:10px 14px;font-size:13.5px;margin:10px 0 6px}
+.estado-sem.bor{background:#F5EDDD;color:#6E5220;border:1px solid #E2CF9F}
+.estado-sem.pub{background:var(--ok-soft);color:#3D6E54;border:1px solid #C4DDCE}
+.cell.cat{width:52px;font-size:11.5px;font-weight:800;color:var(--muted)}
+.cell.cat.half{background:#fff;border:1.5px solid var(--ok);color:var(--ok)}
+.cell.cat.on{font-size:11.5px}
 .cell{width:44px;height:38px;border-radius:11px;border:1.5px dashed #d8cdc1;background:#fff;cursor:pointer;font-size:17px}
 .cell.on{background:var(--ok-soft);border:1.5px solid var(--ok);color:var(--ok)}
 .cell.ag{background:#F6E6E6;border:1.5px solid var(--danger);color:var(--danger);font-size:11px;font-weight:800}
@@ -399,7 +416,7 @@ body.kds .skel{background:#20242A}
    UTILIDADES
    ===================================================================== */
 const DEMO = !CONFIG.SUPABASE_URL;
-const APP_VERSION = 'v3.1 · 30-nov';
+const APP_VERSION = 'v3.5 · 30-nov';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -518,7 +535,7 @@ const ERR = {
   CORREO_INVALIDO: 'Revisa el formato del correo.', FOTO_REQUERIDA: 'Falta tu fotografía.', DATOS_INCOMPLETOS: 'Completa nombre y apellidos.',
   USUARIO_REQUERIDO: 'Elige un nombre de usuario.', PASSWORD_CORTA: 'La contraseña debe tener al menos 8 caracteres.',
   PASSWORD_ACTUAL: 'La contraseña actual no es correcta.', PASSWORD_REQUERIDA: 'Primero crea una contraseña.',
-  CORTE: 'Pasó la hora límite para este tiempo de comida. Haz tu pedido directamente en cocina.', PEDIDO_EN_COCINA: 'La cocina ya tomó este pedido; ya no se puede editar.',
+  MENU_NO_PUBLICADO: 'El menú de ese día todavía no está publicado.', FERIADO: 'Ese día es feriado: no hay servicio de bistró.', NO_LLEVAR: 'Este tiempo de comida no se puede pedir para llevar.', CORTE: 'Pasó la hora límite para este tiempo de comida. Haz tu pedido directamente en cocina.', PEDIDO_EN_COCINA: 'La cocina ya tomó este pedido; ya no se puede editar.',
   FECHA_PASADA: 'No se puede pedir para una fecha pasada.', NO_DISPONIBLE: 'Uno de los platos ya no está disponible ese día.',
   TIEMPO_INVALIDO: 'Ese tiempo de comida no está disponible.', TRANSICION_INVALIDA: 'Ese cambio de estado no está permitido.',
   SOLO_SERVICIO: 'Solo se puede editar cuando el pedido está listo o en servicio.', TIENE_PEDIDOS: 'Tiene pedidos registrados: mejor desactívelo.',
@@ -937,6 +954,7 @@ const ESTADOS = {
 };
 const badge = e => `<span class="badge st-${e}">${ESTADOS[e]?.e || ''} ${ESTADOS[e]?.t || e}</span>`;
 
+function feriadoDe(d) { const f = (S.menu?.feriados || []).find(x => x.fecha === d); return f ? (f.motivo || '') : null; }
 function diasServicio() {
   const ds = S.cfg.dias_servicio || [1, 2, 3, 4, 5], hoyD = pd(hoy()), ws = weekStart(hoyD), out = [];
   const fin = addDays(ws, 7 * (1 + (S.cfg.semanas_adelante ?? 1)) - 1);
@@ -995,7 +1013,7 @@ function drawPedir() {
     const wk = ymd(weekStart(pd(d)));
     if (wk !== lastWk) { strip += `<div class="wk-lbl">${wk === wsHoy ? 'Esta semana' : 'Próxima'}</div>`; lastWk = wk; }
     const n = S.misPedidos.filter(p => p.fecha === d).length, dt = pd(d);
-    strip += `<button class="day ${d === S.dia ? 'on' : ''} ${d === hoy() ? 'today' : ''}" onclick="S.dia='${d}';drawPedir()">
+    strip += `<button class="day ${d === S.dia ? 'on' : ''} ${d === hoy() ? 'today' : ''} ${feriadoDe(d) !== null ? 'fer' : ''}" onclick="S.dia='${d}';drawPedir()">
       <div class="dn">${DN[dt.getDay()]}</div><div class="dd">${dt.getDate()}</div><div class="dots">${'<i></i>'.repeat(n)}</div></button>`;
   });
   el.innerHTML = `
@@ -1013,6 +1031,8 @@ function drawPedir() {
 function drawMeals() {
   const box = $('#mealsBox'); if (!box) return;
   const tiempos = S.menu.tiempos.filter(t => t.activo !== false);
+  const fer = feriadoDe(S.dia);
+  if (fer !== null) { box.innerHTML = `<div class="meal" style="grid-column:1/-1"><div class="meal-h"><span class="e">🎌</span><div class="grow"><h3>Feriado</h3><div class="small muted">${fer ? esc(fer) + ' · ' : ''}Este día no hay servicio de bistró.</div></div></div></div>`; return; }
   if (!tiempos.length) { box.innerHTML = '<div class="empty"><div class="e">🍽️</div>La cocina aún no ha configurado el menú.</div>'; return; }
   box.innerHTML = tiempos.map(t => {
     const grupos = platosDelDia(S.dia, t.id), ped = S.misPedidos.find(p => p.fecha === S.dia && p.tiempo_id === t.id);
@@ -1046,7 +1066,8 @@ async function eliminarPedido(tiempoId) {
 let E = null;
 function abrirEditor(tiempoId) {
   const t = S.menu.tiempos.find(x => x.id === tiempoId), ped = S.misPedidos.find(p => p.fecha === S.dia && p.tiempo_id === tiempoId);
-  E = { t, fecha: S.dia, qty: {}, notas: {}, peticion: ped?.peticion || '', repetir: new Set(), llevar: !!ped?.para_llevar };
+  const okLl = t.permite_llevar !== false, okPe = t.permite_peticion !== false;
+  E = { t, okLl, okPe, fecha: S.dia, qty: {}, notas: {}, peticion: okPe ? (ped?.peticion || '') : '', repetir: new Set(), llevar: okLl && !!ped?.para_llevar };
   (ped?.items || []).forEach(i => { if (i.plato_id) { E.qty[i.plato_id] = (E.qty[i.plato_id] || 0) + i.cantidad; if (i.nota) E.notas[i.plato_id] = i.nota; } });
   const ov = openModal(`<div class="sheet-h"><span style="font-size:28px">${t.emoji || '🍽️'}</span><div class="grow"><h2>${esc(t.nombre)}</h2><div class="small muted">${cap(fLarga(S.dia))}</div></div>
       <button class="icon-btn" onclick="closeModal()">✕</button></div>
@@ -1057,14 +1078,14 @@ function abrirEditor(tiempoId) {
 function drawEditor() {
   const grupos = platosDelDia(E.fecha, E.t.id), b = $('#edBody'); if (!b) return;
   const SUG = ['Sin cebolla', 'Salsa aparte', 'Poca sal', 'Sin picante', 'Extra ensalada'];
-  const otrosDias = diasServicio().filter(d => d !== E.fecha && (!corteDe(E.t, d) || new Date() < corteDe(E.t, d)) &&
+  const otrosDias = diasServicio().filter(d => d !== E.fecha && feriadoDe(d) === null && (!corteDe(E.t, d) || new Date() < corteDe(E.t, d)) &&
     !S.misPedidos.some(p => p.fecha === d && p.tiempo_id === E.t.id && p.estado !== 'pendiente') && platosDelDia(d, E.t.id).length);
   b.innerHTML = grupos.map(g => {
     const pr = g.platos.filter(p => p.tipo === 'principal'), sd = g.platos.filter(p => p.tipo !== 'principal');
     return `<div class="cat-h">${g.cat.emoji || '🍴'} ${esc(g.cat.nombre)}</div>${g.cat.descripcion ? `<div class="tiny muted" style="margin:-4px 0 8px">${esc(g.cat.descripcion)}</div>` : ''}
       ${pr.map(p => { const q = E.qty[p.id] || 0; return `<div class="dish ${q ? 'sel' : ''} ${p.agotado ? 'off' : ''}">
         <div class="grow"><div class="nm">${esc(p.nombre)}${p.agotado ? ' · <span style="color:var(--danger)">Agotado</span>' : ''}</div>${p.descripcion ? `<div class="ds">${esc(p.descripcion)}</div>` : ''}
-        ${q ? `<a href="#" class="tiny" style="color:var(--accent);font-weight:700" onclick="event.preventDefault();notaPlato('${p.id}')">${E.notas[p.id] ? '📝 ' + esc(E.notas[p.id]) : '＋ nota para este plato'}</a>` : ''}</div>
+        ${q && E.okPe ? `<a href="#" class="tiny" style="color:var(--accent);font-weight:700" onclick="event.preventDefault();notaPlato('${p.id}')">${E.notas[p.id] ? '📝 ' + esc(E.notas[p.id]) : '＋ nota para este plato'}</a>` : ''}</div>
         <div class="pr">${money(p.precio)}</div>
         ${p.agotado ? '' : `<div class="step">${q ? `<button onclick="cant('${p.id}',-1)">−</button><span>${q}</span>` : ''}<button class="add" onclick="cant('${p.id}',1)">+</button></div>`}</div>`; }).join('')}
       ${sd.length ? `<div class="tiny muted b" style="margin:10px 0 6px">${pr.length ? 'ACOMPAÑAMIENTOS Y ADICIONALES' : ''}</div><div class="sides">${sd.map(p => { const q = E.qty[p.id] || 0; return `
@@ -1072,13 +1093,13 @@ function drawEditor() {
           ${q ? `<span class="qq" onclick="event.stopPropagation();cant('${p.id}',-1)">${q > 1 ? q + '×' : '✓'}</span>` : '＋'} ${esc(p.nombre)} <span class="px">${Number(p.precio) ? money(p.precio) : ''}</span></div>`; }).join('')}</div>
         <div class="tiny muted" style="margin-top:6px">Toca para agregar · toca el ✓ para quitar</div>` : ''}`;
   }).join('') + `
-    <div class="cat-h mt2">🥡 ¿Para llevar?</div>
+    ${E.okLl ? `<div class="cat-h mt2">🥡 ¿Para llevar?</div>
     <div class="llevar ${E.llevar ? 'on' : ''}" onclick="E.llevar=!E.llevar;const sc=$('#edBody').scrollTop;drawEditor();$('#edBody').scrollTop=sc">
       <span class="e">🥡</span><div class="grow"><b>Para llevar</b><div class="tiny muted">${empaqueTxt()}</div></div>
-      <span class="switch"><input type="checkbox" ${E.llevar ? 'checked' : ''} tabindex="-1" style="pointer-events:none"><span></span></span></div>
-    <div class="cat-h mt2">💬 Peticiones especiales</div>
+      <span class="switch"><input type="checkbox" ${E.llevar ? 'checked' : ''} tabindex="-1" style="pointer-events:none"><span></span></span></div>` : ''}
+    ${E.okPe ? `<div class="cat-h mt2">💬 Peticiones especiales</div>
     <textarea class="inp" id="edPet" maxlength="300" placeholder="Ej.: sin cebolla, la salsa aparte, lo recojo a las 12:30…">${esc(E.peticion)}</textarea>
-    <div class="sug">${SUG.map(s => `<button class="chip" onclick="sugerir('${s}')">${s}</button>`).join('')}</div>
+    <div class="sug">${SUG.map(s => `<button class="chip" onclick="sugerir('${s}')">${s}</button>`).join('')}</div>` : ''}
     ${otrosDias.length ? `<div class="cat-h mt2">🔁 Repetir este pedido en</div><div class="row wrap" style="gap:6px">${otrosDias.map(d => `<button class="chip ${E.repetir.has(d) ? 'on' : ''}" onclick="E.repetir.has('${d}')?E.repetir.delete('${d}'):E.repetir.add('${d}');drawEditor()">${fCorta(d)}</button>`).join('')}</div>
       <div class="tiny muted mt">Solo se copian los platos que también estén disponibles ese día.</div>` : ''}`;
   let tot = grupos.flatMap(g => g.platos).reduce((a, p) => a + (E.qty[p.id] || 0) * Number(p.precio), 0);
@@ -1087,7 +1108,7 @@ function drawEditor() {
     tot += Number(S.cfg.empaque_precio || 0) * (S.cfg.empaque_modo === 'plato' ? Math.max(1, nPr) : 1);
   }
   $('#edTotal').textContent = money(tot);
-  $('#edPet').oninput = e => E.peticion = e.target.value;
+  if ($('#edPet')) $('#edPet').oninput = e => E.peticion = e.target.value;
 }
 function empaqueTxt() {
   const c = S.cfg; if (c.empaque_activo === false) return 'Te lo empacamos para llevar.';
@@ -1418,7 +1439,7 @@ function drawDetalle() {
       <h2 class="display mt" style="font-size:26px">${esc(p.nombre)} ${esc(p.apellidos)}</h2>
       <div class="row" style="justify-content:center;gap:8px;margin-top:6px"><span class="display b" style="color:var(--accent);font-size:22px">#${p.numero}</span>${badge(p.estado)}<span class="chip">${p.tiempo_emoji || ''} ${esc(p.tiempo)}</span></div></div>
     ${p.peticion ? `<div class="note mt">📝 ${esc(p.peticion)}</div>` : ''}
-    ${editable ? `<div class="llevar mt ${p.para_llevar ? 'on' : ''}" onclick="sLlevar(${!p.para_llevar})"><span class="e">🥡</span><div class="grow"><b>Para llevar</b><div class="tiny muted">${p.para_llevar ? 'Sí · toca para quitar' : 'No · toca para marcar'}${S.cfg.empaque_activo !== false && Number(S.cfg.empaque_precio) ? ' · empaque ' + money(S.cfg.empaque_precio) : ''}</div></div><span class="switch"><input type="checkbox" ${p.para_llevar ? 'checked' : ''} tabindex="-1" style="pointer-events:none"><span></span></span></div>`
+    ${editable && (p.para_llevar || (S.menu?.tiempos || S.menuHoy?.tiempos || []).find(t => t.id === p.tiempo_id)?.permite_llevar !== false) ? `<div class="llevar mt ${p.para_llevar ? 'on' : ''}" onclick="sLlevar(${!p.para_llevar})"><span class="e">🥡</span><div class="grow"><b>Para llevar</b><div class="tiny muted">${p.para_llevar ? 'Sí · toca para quitar' : 'No · toca para marcar'}${S.cfg.empaque_activo !== false && Number(S.cfg.empaque_precio) ? ' · empaque ' + money(S.cfg.empaque_precio) : ''}</div></div><span class="switch"><input type="checkbox" ${p.para_llevar ? 'checked' : ''} tabindex="-1" style="pointer-events:none"><span></span></span></div>`
       : p.para_llevar ? '<div class="kllevar" style="background:var(--warn-soft)">🥡 PARA LLEVAR</div>' : ''}
     <div class="sec-title"><h3>Pedido</h3>${editable ? '<button class="btn soft sm" onclick="agregarItemServicio()">＋ Agregar</button>' : ''}</div>
     ${D.items.map((i, k) => `<div class="eitem ${i.agregado_servicio ? 'added' : ''}"><div class="grow"><b>${esc(i.nombre)}</b>${i.agregado_servicio ? ' <span class="tiny" style="color:#7a3db8">agregado</span>' : ''}${i.nota ? `<div class="tiny muted">${esc(i.nota)}</div>` : ''}<div class="tiny muted">${money(i.precio)} c/u</div></div>
@@ -1587,6 +1608,7 @@ async function viewProduccion(el) {
   S.timers.push(setInterval(() => S.view === 'produccion' && cargarProduccion(true), 30000));
 }
 async function cargarProduccion(silencioso) {
+  try { const m = await rpc('bistro_menu', { p_desde: PR.fecha, p_hasta: PR.fecha }); PR.fer = (m.feriados || [])[0] || null; } catch (e) { PR.fer = null; }
   try { PR.data = await rpc('bistro_cola', { p_fecha: PR.fecha }); } catch (e) { if (!silencioso) toast(errMsg(e), 'err'); return; }
   drawProduccion(); cargarFotos(PR.data);
 }
@@ -1605,7 +1627,7 @@ function drawProduccion() {
       h += `<tr><td>${esc(r.nombre)}${r.tipo !== 'principal' ? ' <span class="typ">' + (r.tipo === 'guarnicion' ? 'acomp.' : 'adicional') + '</span>' : ''}</td><td class="n" style="font-size:18px;font-weight:800">${r.cant}</td><td class="n muted">${r.llevar ? '🥡 ' + r.llevar : ''}</td></tr>`; });
     return `<div style="overflow:auto"><table class="tbl"><thead><tr><th>Plato</th><th class="n">Cantidad</th><th class="n">Para llevar</th></tr></thead><tbody>${h}</tbody></table></div>`;
   };
-  $('#prBody').innerHTML = `
+  $('#prBody').innerHTML = `${PR.fer ? `<div class="pruebas">🎌 <b>Feriado</b>${PR.fer.motivo ? ' · ' + esc(PR.fer.motivo) : ''} · ese día no hay servicio.</div>` : ''}
     <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       <div class="stat"><div class="v">${d.length}</div><div class="l">Pedidos</div></div>
       <div class="stat"><div class="v">${mas.reduce((a, r) => a + r.cant, 0)}</div><div class="l">Platos masivos</div></div>
@@ -1675,22 +1697,37 @@ function diasSemana(ws) { const ds = S.cfg.dias_servicio || [1, 2, 3, 4, 5]; ret
 async function drawDisponibilidad() {
   const dias = diasSemana(MM.semana), b = $('#mmBody');
   let m; try { m = await rpc('bistro_menu', { p_desde: dias[0] || MM.semana, p_hasta: dias.at(-1) || MM.semana }); } catch (e) { b.innerHTML = esc(errMsg(e)); return; }
-  MM.cat = m; MM.mat = {};
+  MM.cat = m; MM.mat = {}; MM.fer = new Map((m.feriados || []).map(f => [f.fecha, f.motivo || '']));
+  MM.aviso = (m.avisos || []).find(a => a.semana === MM.semana) || null;
+  MM.estado = (m.semanas || []).find(x => x.semana === MM.semana) || null;
   dias.forEach(d => MM.mat[d] = {}); m.disp.forEach(x => { if (MM.mat[x.fecha]) MM.mat[x.fecha][x.plato_id] = x.agotado ? 'ag' : 'on'; });
   MM.orig = JSON.stringify(MM.mat); MM.dirty = false; renderMatriz();
 }
 function renderMatriz() {
   const m = MM.cat, dias = Object.keys(MM.mat), b = $('#mmBody'), ws = pd(MM.semana);
-  const esPasada = d => d < hoy();
+  const esPasada = d => d < hoy(), nCols = dias.length + 1, esFer = d => MM.fer?.has(d), pub = MM.estado?.estado === 'publicado';
+  const TIPO = { principal: '', guarnicion: 'acomp.', extra: 'adicional' };
   let rows = '';
-  m.tiempos.forEach(t => {
-    const cats = m.categorias.filter(c => c.tiempo_id === t.id);
-    const pls = cats.flatMap(c => m.platos.filter(p => p.categoria_id === c.id && p.activo !== false).map(p => ({ ...p, c })));
-    if (!pls.length) return;
-    rows += `<tr class="grp"><td colspan="${dias.length + 1}">${t.emoji || ''} ${esc(t.nombre)}</td></tr>`;
-    pls.forEach(p => {
-      rows += `<tr><th class="pl" onclick="mFila('${p.id}')"><div>${esc(p.nombre)}</div><div class="tiny muted">${p.c.emoji || ''} ${esc(p.c.nombre)} · ${money(p.precio)}${p.tipo !== 'principal' ? ' · ' + (p.tipo === 'guarnicion' ? 'acomp.' : 'adicional') : ''}</div></th>
-        ${dias.map(d => { const v = MM.mat[d][p.id]; return `<td><button class="cell ${v || ''}" ${esPasada(d) ? 'disabled style="opacity:.4"' : ''} onclick="mCelda('${d}','${p.id}')">${v === 'on' ? '✓' : v === 'ag' ? 'AGOT.' : ''}</button></td>`; }).join('')}</tr>`;
+  m.tiempos.filter(t => t.activo !== false).forEach(t => {
+    const cats = m.categorias.filter(c => c.tiempo_id === t.id && c.activo !== false);
+    rows += `<tr class="tgrp"><td colspan="${nCols}"><div class="row" style="gap:10px"><span style="font-size:20px">${t.emoji || '🍽️'}</span>
+      <b class="grow" style="font-size:16px">${esc(t.nombre)} <span class="tiny muted" style="font-weight:600">${t.hora_corte ? '· hora límite ' + hora12(t.hora_corte) : ''}</span></b>
+      <button class="btn soft sm" onclick="event.stopPropagation();formCat('categoria',null,'${t.id}')">＋ Categoría</button></div></td></tr>`;
+    if (!cats.length) rows += `<tr><td colspan="${nCols}" class="muted small" style="text-align:left;padding:12px 16px">Sin categorías. Crea una con “＋ Categoría”.</td></tr>`;
+    cats.forEach(c => {
+      const pls = m.platos.filter(p => p.categoria_id === c.id && p.activo !== false);
+      rows += `<tr class="cgrp"><th class="pl"><div class="row" style="gap:8px"><div class="grow"><div class="b">${c.emoji || '🍴'} ${esc(c.nombre)}
+          <span class="typ" style="${c.preparacion === 'masivo' ? 'background:var(--ok-soft);color:#3D6E54' : 'background:var(--warn-soft);color:#8A6524'}">${c.preparacion === 'masivo' ? '🍲 masiva' : '⭐ especial'}</span></div>
+          ${c.descripcion ? `<div class="tiny muted" style="font-weight:500">${esc(c.descripcion)}</div>` : ''}</div>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px" title="Agregar plato" onclick="formCat('plato',null,'${c.id}')">＋</button>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px" title="Editar o eliminar categoría" onclick="formCat('categoria','${c.id}')">✏️</button></div></th>
+        ${dias.map(d => { const n = pls.filter(p => MM.mat[d][p.id]).length; if (esFer(d)) return '<td class="fer-td"></td>'; return `<td><button class="cell cat ${n && n === pls.length ? 'on' : n ? 'half' : ''}" ${esPasada(d) || !pls.length ? 'disabled style="opacity:.4"' : ''} title="Toda la categoría este día" onclick="mCat('${d}','${c.id}')">${pls.length ? n + '/' + pls.length : ''}</button></td>`; }).join('')}</tr>`;
+      if (!pls.length) rows += `<tr><td colspan="${nCols}" style="text-align:left;padding:10px 16px"><span class="muted small">Sin platos.</span> <a href="#" class="small b" style="color:var(--accent)" onclick="event.preventDefault();formCat('plato',null,'${c.id}')">＋ Agregar plato</a></td></tr>`;
+      pls.forEach(p => {
+        rows += `<tr><th class="pl" onclick="mFila('${p.id}')"><div style="padding-left:22px">${esc(p.nombre)}${TIPO[p.tipo] ? ` <span class="typ">${TIPO[p.tipo]}</span>` : ''}</div>
+          <div class="tiny muted" style="padding-left:22px">${money(p.precio)} <a href="#" style="color:var(--muted)" onclick="event.preventDefault();event.stopPropagation();formCat('plato','${p.id}')">· editar</a></div></th>
+          ${dias.map(d => { const v = MM.mat[d][p.id]; if (esFer(d)) return '<td class="fer-td"></td>'; return `<td><button class="cell ${v || ''}" ${esPasada(d) ? 'disabled style="opacity:.4"' : ''} onclick="mCelda('${d}','${p.id}')">${v === 'on' ? '✓' : v === 'ag' ? 'AGOT.' : ''}</button></td>`; }).join('')}</tr>`;
+      });
     });
   });
   b.innerHTML = `<div class="row wrap sp" style="gap:8px">
@@ -1698,36 +1735,99 @@ function renderMatriz() {
         <b style="min-width:180px;text-align:center">Semana del ${ws.getDate()} ${MN[ws.getMonth()]}</b><button class="btn ghost sm" onclick="mSemana(7)">→</button></div>
       <div class="row wrap" style="gap:6px"><button class="btn ghost sm" onclick="mCopiarAnterior()">⧉ Copiar semana anterior</button>
         <button class="btn ghost sm" onclick="mRepetir()">🔁 Repetir en próximas semanas</button>
-        <button class="btn acc sm" id="mSave" ${MM.dirty ? '' : 'disabled'} onclick="mGuardar()">💾 Guardar</button></div></div>
-    <p class="tiny muted">Toca una celda: vacío → ✓ disponible → agotado. Toca el nombre del plato para marcar toda la fila o el día para toda la columna.</p>
-    ${rows ? `<div class="matrix-wrap"><table class="matrix"><thead><tr><th class="pl">Plato</th>${dias.map(d => { const x = pd(d); return `<th onclick="mColumna('${d}')"><div class="tiny muted" style="text-transform:uppercase">${DN[x.getDay()]}</div><div class="b">${x.getDate()}</div></th>`; }).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`
-      : `<div class="empty"><div class="e">🍲</div>Primero crea tus platos en “Platos y categorías”.<br><button class="btn acc mt" onclick="MM.tab='cat';viewMenu($('#main'))">Crear platos</button></div>`}`;
+        <button class="btn ghost sm" onclick="formCat('tiempo')">＋ Tiempo de comida</button>
+        ${pub ? `<button class="btn acc sm" id="mSave" ${MM.dirty ? '' : 'disabled'} onclick="mGuardar('cambios')">💾 Guardar cambios</button>
+          <button class="btn ok sm" onclick="mAvisar()">📣 Reenviar aviso</button>`
+        : `<button class="btn ghost sm" id="mSave" ${MM.dirty || !MM.estado ? '' : 'disabled'} onclick="mGuardar('borrador')">📝 Guardar borrador</button>
+          <button class="btn ok sm" onclick="mGuardar('formal')">📣 Guardar formal y publicar</button>`}</div></div>
+    <div class="estado-sem ${pub ? 'pub' : 'bor'}">${pub
+      ? `✅ <b>Publicado</b>${MM.estado.publicado ? ' el ' + new Date(MM.estado.publicado).toLocaleString('es-CR', { dateStyle: 'medium', timeStyle: 'short' }) : ''} · los colaboradores ya ven este menú.${MM.aviso ? ` Aviso enviado a ${MM.aviso.destinatarios} persona(s) el ${new Date(MM.aviso.enviado).toLocaleString('es-CR', { dateStyle: 'medium', timeStyle: 'short' })}` : ''} · Los cambios que guardes se ven de inmediato.`
+      : `📝 <b>Borrador</b> · los colaboradores todavía <b>no</b> ven el menú de esta semana. Guárdalo como borrador mientras lo armas; cuando esté completo, usa <b>Guardar formal y publicar</b> (envía el correo a todos).`}</div>
+    <p class="tiny muted">Toca una celda: vacío → ✓ disponible → agotado. En la fila de la categoría marcas toda la categoría ese día; tocando el nombre del plato marcas toda la semana; tocando el día, todo el menú.</p>
+    <div class="matrix-wrap"><table class="matrix"><thead><tr><th class="pl">Menú por categorías</th>${dias.map(d => { const x = pd(d), f = esFer(d); return `<th class="${f ? 'fer-th' : ''}">
+        <label class="fer-chk" title="Feriado: ese día no hay servicio" onclick="event.stopPropagation()"><input type="checkbox" ${f ? 'checked' : ''} ${esPasada(d) ? 'disabled' : ''} onchange="mFeriado('${d}',this.checked,this)"> Feriado</label>
+        <div onclick="mColumna('${d}')" style="cursor:pointer"><div class="tiny muted" style="text-transform:uppercase">${DN[x.getDay()]}</div><div class="b">${x.getDate()}</div>
+        ${f ? `<div class="tiny" style="color:#8A6524;font-weight:700">🎌 ${esc(MM.fer.get(d) || 'Sin servicio')}</div>` : ''}</div></th>`; }).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
-function mMark() { MM.dirty = JSON.stringify(MM.mat) !== MM.orig; const s = $('#mSave'); if (s) s.disabled = !MM.dirty; }
-function mCelda(d, id) { const v = MM.mat[d][id]; if (!v) MM.mat[d][id] = 'on'; else if (v === 'on') MM.mat[d][id] = 'ag'; else delete MM.mat[d][id]; mMark(); renderMatriz(); }
-function mFila(id) { const ds = Object.keys(MM.mat).filter(d => d >= hoy()); const all = ds.every(d => MM.mat[d][id]); ds.forEach(d => all ? delete MM.mat[d][id] : MM.mat[d][id] = MM.mat[d][id] || 'on'); mMark(); renderMatriz(); }
-function mColumna(d) { if (d < hoy()) return; const ids = MM.cat.platos.filter(p => p.activo !== false).map(p => p.id); const all = ids.every(i => MM.mat[d][i]); ids.forEach(i => all ? delete MM.mat[d][i] : MM.mat[d][i] = MM.mat[d][i] || 'on'); mMark(); renderMatriz(); }
+function mCat(d, catId) {
+  if (d < hoy() || MM.fer?.has(d)) return;
+  const ids = MM.cat.platos.filter(p => p.categoria_id === catId && p.activo !== false).map(p => p.id);
+  const all = ids.every(i => MM.mat[d][i]); ids.forEach(i => all ? delete MM.mat[d][i] : MM.mat[d][i] = MM.mat[d][i] || 'on'); mMark(); renderMatriz();
+}
+// Recarga el catálogo sin perder los cambios de disponibilidad aún no guardados
+async function recargarMenu(nuevoPlato) {
+  if (MM.tab !== 'disp') return drawCatalogo();
+  try { const m = await rpc('bistro_menu', { p_desde: hoy(), p_hasta: hoy() }); MM.cat = { ...MM.cat, tiempos: m.tiempos, categorias: m.categorias, platos: m.platos }; } catch (e) { return toast(errMsg(e), 'err'); }
+  if (nuevoPlato) { Object.keys(MM.mat).filter(d => d >= hoy()).forEach(d => MM.mat[d][nuevoPlato] = 'on'); mMark(); toast('Plato agregado y marcado esta semana. Recuerda guardar.', 'info', 5000); }
+  renderMatriz();
+}
+function mMark() { MM.dirty = JSON.stringify(MM.mat) !== MM.orig; const s = $('#mSave'); if (s) s.disabled = !MM.dirty && !!MM.estado; }
+function mCelda(d, id) { if (MM.fer?.has(d)) return; const v = MM.mat[d][id]; if (!v) MM.mat[d][id] = 'on'; else if (v === 'on') MM.mat[d][id] = 'ag'; else delete MM.mat[d][id]; mMark(); renderMatriz(); }
+function mFila(id) { const ds = Object.keys(MM.mat).filter(d => d >= hoy() && !MM.fer?.has(d)); const all = ds.every(d => MM.mat[d][id]); ds.forEach(d => all ? delete MM.mat[d][id] : MM.mat[d][id] = MM.mat[d][id] || 'on'); mMark(); renderMatriz(); }
+function mColumna(d) { if (d < hoy() || MM.fer?.has(d)) return; const ids = MM.cat.platos.filter(p => p.activo !== false).map(p => p.id); const all = ids.every(i => MM.mat[d][i]); ids.forEach(i => all ? delete MM.mat[d][i] : MM.mat[d][i] = MM.mat[d][i] || 'on'); mMark(); renderMatriz(); }
 async function mSemana(n) { if (MM.dirty && !await confirmar('Cambios sin guardar', '¿Salir de esta semana sin guardar?', 'Salir')) return; MM.semana = ymd(addDays(pd(MM.semana), n)); drawDisponibilidad(); }
 async function mCopiarAnterior() {
   const prev = ymd(addDays(pd(MM.semana), -7)), dPrev = diasSemana(prev);
   try {
     const m = await rpc('bistro_menu', { p_desde: dPrev[0], p_hasta: dPrev.at(-1) });
-    Object.keys(MM.mat).forEach(d => { if (d < hoy()) return; const src = ymd(addDays(pd(d), -7)); MM.mat[d] = {}; m.disp.filter(x => x.fecha === src).forEach(x => MM.mat[d][x.plato_id] = 'on'); });
+    Object.keys(MM.mat).forEach(d => { if (d < hoy() || MM.fer?.has(d)) return; const src = ymd(addDays(pd(d), -7)); MM.mat[d] = {}; m.disp.filter(x => x.fecha === src).forEach(x => MM.mat[d][x.plato_id] = 'on'); });
     mMark(); renderMatriz(); toast('Copiado. Revisa y guarda 💾', 'info');
   } catch (e) { toast(errMsg(e), 'err'); }
 }
 function payloadDisp(map) { const o = {}; Object.entries(map).forEach(([d, v]) => o[d] = Object.entries(v).map(([plato_id, s]) => ({ plato_id, agotado: s === 'ag' }))); return o; }
-async function mGuardar() {
+async function guardarDisp() {
   const fechas = Object.keys(MM.mat).filter(d => d >= hoy());
-  try { await rpc('bistro_disponibilidad_guardar', { p_fechas: fechas, p_items: payloadDisp(MM.mat) }); MM.orig = JSON.stringify(MM.mat); mMark(); toast('Menú publicado ✅', 'ok'); }
+  await rpc('bistro_disponibilidad_guardar', { p_fechas: fechas, p_items: payloadDisp(MM.mat) }); MM.orig = JSON.stringify(MM.mat); mMark();
+}
+// modo: 'borrador' (no visible, sin correo) · 'formal' (publica y envía correo, con advertencia) · 'cambios' (semana ya publicada)
+async function mGuardar(modo) {
+  if (modo === 'formal') {
+    const ok = await confirmar('📣 Guardar formal y publicar',
+      `<b>Atención:</b> se publicará el menú de la semana del <b>${fCorta(MM.semana)}</b> y se <b>enviará un correo a todos los colaboradores activos</b> avisando que ya pueden hacer sus pedidos.<br><br>Revisa que el menú esté completo: el correo no se puede deshacer.`, 'Publicar y enviar correo', 'ok');
+    if (!ok) return;
+  }
+  try {
+    await guardarDisp();
+    if (modo === 'borrador') { await rpc('bistro_menu_semana_estado', { p_semana: MM.semana, p_estado: 'borrador' }); MM.estado = { semana: MM.semana, estado: 'borrador' }; toast('📝 Borrador guardado · aún no lo ven los colaboradores', 'ok'); }
+    if (modo === 'cambios') toast('Cambios guardados ✅ · ya los ven los colaboradores', 'ok');
+    if (modo === 'formal') {
+      await rpc('bistro_menu_semana_estado', { p_semana: MM.semana, p_estado: 'publicado' });
+      MM.estado = { semana: MM.semana, estado: 'publicado', publicado: new Date().toISOString() };
+      const r = await rpc('bistro_menu_avisar', { p_semana: MM.semana });
+      MM.aviso = { semana: MM.semana, enviado: new Date().toISOString(), destinatarios: r.destinatarios };
+      toast(`✅ Menú publicado · correo enviado a ${r.destinatarios} persona(s)`, 'ok', 5000);
+    }
+    renderMatriz();
+  } catch (e) { toast(errMsg(e), 'err'); }
+}
+async function mFeriado(d, valor, chk) {
+  let motivo = '';
+  if (valor) {
+    let n = 0; try { n = (await rpc('bistro_cola', { p_fecha: d })).length; } catch (e) { }
+    motivo = await pedirTexto(`🎌 Marcar ${fCorta(d)} como feriado`, `Motivo (opcional). Ese día no habrá menú ni pedidos.${n ? ` ⚠️ Hay ${n} pedido(s) que se eliminarán.` : ''}`, '');
+    if (motivo === null) { chk.checked = false; return; }
+  } else if (!await confirmar('¿Quitar feriado?', `${fCorta(d)} volverá a ser día de servicio. Recuerda marcar su menú y guardar.`, 'Quitar feriado')) { chk.checked = true; return; }
+  try {
+    const r = await rpc('bistro_feriado_guardar', { p_fecha: d, p_valor: valor, p_motivo: motivo || null });
+    if (valor) { MM.fer.set(d, motivo || ''); MM.mat[d] = {}; const o = JSON.parse(MM.orig); o[d] = {}; MM.orig = JSON.stringify(o); mMark(); }
+    else MM.fer.delete(d);
+    toast(valor ? `🎌 ${fCorta(d)} marcado como feriado${r.pedidos_eliminados ? ` · ${r.pedidos_eliminados} pedido(s) eliminado(s)` : ''}` : 'Feriado quitado', 'ok');
+    renderMatriz();
+  } catch (e) { toast(errMsg(e), 'err'); chk.checked = !valor; }
+}
+async function mAvisar(sinConfirmar) {
+  if (MM.dirty) return toast('Primero guarda los cambios 💾', 'info');
+  if (!sinConfirmar && !await confirmar(MM.aviso ? '¿Reenviar el aviso?' : '📣 Avisar a colaboradores',
+      `Se enviará un correo a todos los usuarios activos indicando que el menú de la semana del ${fCorta(MM.semana)} ya está cargado${MM.aviso ? '. Ya se había enviado antes' : ''}.`, 'Enviar', 'ok')) return;
+  try { const r = await rpc('bistro_menu_avisar', { p_semana: MM.semana }); MM.aviso = { semana: MM.semana, enviado: new Date().toISOString(), destinatarios: r.destinatarios }; toast(`📣 Aviso enviado a ${r.destinatarios} persona(s)`, 'ok'); renderMatriz(); }
   catch (e) { toast(errMsg(e), 'err'); }
 }
 async function mRepetir() {
   const n = await pedirTexto('Repetir esta semana', '¿En cuántas semanas siguientes? (1-8)', '3'); if (n === null) return;
   const k = Math.min(8, Math.max(1, parseInt(n) || 0)); if (!k) return;
   const fechas = [], items = {};
-  for (let w = 1; w <= k; w++) Object.keys(MM.mat).forEach(d => { const nd = ymd(addDays(pd(d), 7 * w)); fechas.push(nd); items[nd] = Object.keys(MM.mat[d]).map(plato_id => ({ plato_id, agotado: false })); });
-  try { await rpc('bistro_disponibilidad_guardar', { p_fechas: fechas, p_items: items }); toast(`Menú repetido en ${k} semana(s) 🔁`, 'ok'); } catch (e) { toast(errMsg(e), 'err'); }
+  for (let w = 1; w <= k; w++) Object.keys(MM.mat).forEach(d => { if (MM.fer?.has(d)) return; const nd = ymd(addDays(pd(d), 7 * w)); fechas.push(nd); items[nd] = Object.keys(MM.mat[d]).map(plato_id => ({ plato_id, agotado: false })); });
+  try { await rpc('bistro_disponibilidad_guardar', { p_fechas: fechas, p_items: items }); toast(`Menú repetido en ${k} semana(s) 🔁 · las semanas nuevas quedan como borrador`, 'ok', 5000); } catch (e) { toast(errMsg(e), 'err'); }
 }
 
 /* ---------- catálogo ---------- */
@@ -1747,7 +1847,7 @@ async function drawCatalogo() {
       <button class="btn acc sm" onclick="formCat('tiempo')">＋ Tiempo de comida</button></div>
     ${m.tiempos.map(t => `<div class="tree-t mt ${t.activo === false ? 'pl-row inact' : ''}">
       <div class="row"><span style="font-size:26px">${t.emoji || '🍽️'}</span><div class="grow"><b style="font-size:17px">${esc(t.nombre)}</b>${t.activo === false ? ' <span class="badge st-inactivo">inactivo</span>' : ''}
-        <div class="tiny muted">${t.hora_corte ? `Corte ${hora12(t.hora_corte)}${t.dias_antes ? `, ${t.dias_antes} día(s) antes` : ' del mismo día'}` : 'Sin hora de corte'}</div></div>
+        <div class="tiny muted">${t.permite_llevar === false ? '🚫🥡 sin para llevar · ' : ''}${t.permite_peticion === false ? '🚫💬 sin peticiones · ' : ''}${t.hora_corte ? `Corte ${hora12(t.hora_corte)}${t.dias_antes ? `, ${t.dias_antes} día(s) antes` : ' del mismo día'}` : 'Sin hora de corte'}</div></div>
         <button class="btn ghost sm" onclick="formCat('tiempo','${t.id}')">✏️</button><button class="btn soft sm" onclick="formCat('categoria',null,'${t.id}')">＋ Categoría</button></div>
       ${m.categorias.filter(c => c.tiempo_id === t.id).map(c => `<div class="tree-c">
         <div class="row"><div class="grow"><b>${c.emoji || '🍴'} ${esc(c.nombre)} <span class="typ" style="${c.preparacion === 'masivo' ? 'background:var(--ok-soft);color:#3D6E54' : 'background:var(--warn-soft);color:#8A6524'}">${c.preparacion === 'masivo' ? '🍲 masiva' : '⭐ especial'}</span>${c.activo === false ? ' <span class="badge st-inactivo">inactiva</span>' : ''}</b>${c.descripcion ? `<div class="tiny muted">${esc(c.descripcion)}</div>` : ''}</div>
@@ -1763,12 +1863,17 @@ async function guardarEmpaque() {
 }
 function formCat(tipo, id, padre) {
   const m = MM.cat, src = id ? (tipo === 'tiempo' ? m.tiempos : tipo === 'categoria' ? m.categorias : m.platos).find(x => x.id === id) : {};
-  const x = { activo: true, orden: 0, ...src };
+  // nuevo: queda al final de su grupo
+  const hermanos = tipo === 'tiempo' ? m.tiempos : tipo === 'categoria' ? m.categorias.filter(c => c.tiempo_id === padre) : m.platos.filter(p => p.categoria_id === padre);
+  const x = { activo: true, orden: id ? 0 : Math.max(0, ...hermanos.map(h => h.orden || 0)) + 1, ...src };
   const tit = { tiempo: 'Tiempo de comida', categoria: 'Categoría', plato: 'Plato' }[tipo];
   let campos = `<div class="grid2"><div><label class="f">Nombre</label><input class="inp" id="fcN" value="${esc(x.nombre || '')}"></div>`;
   if (tipo !== 'plato') campos += `<div><label class="f">Emoji</label><input class="inp" id="fcE" value="${esc(x.emoji || (tipo === 'tiempo' ? '🍽️' : '🍴'))}" maxlength="4"></div></div>`;
-  if (tipo === 'tiempo') campos += `<div class="grid2"><div><label class="f">Hora de corte (vacío = sin corte)</label><input class="inp" type="time" id="fcH" value="${(x.hora_corte || '').slice(0, 5)}"></div>
-    <div><label class="f">¿Cuándo es el corte?</label><select class="inp" id="fcD">${[0, 1, 2].map(n => `<option value="${n}" ${+x.dias_antes === n ? 'selected' : ''}>${n === 0 ? 'El mismo día' : n === 1 ? 'El día anterior' : '2 días antes'}</option>`).join('')}</select></div></div>`;
+  if (tipo === 'tiempo') campos += `<div class="grid2"><div><label class="f">Hora límite (vacío = sin límite)</label><input class="inp" type="time" id="fcH" value="${(x.hora_corte || '').slice(0, 5)}"></div>
+    <div><label class="f">¿Cuándo es la hora límite?</label><select class="inp" id="fcD">${[0, 1, 2].map(n => `<option value="${n}" ${+x.dias_antes === n ? 'selected' : ''}>${n === 0 ? 'El mismo día' : n === 1 ? 'El día anterior' : '2 días antes'}</option>`).join('')}</select></div></div>
+    <label class="f">Opciones al pedir ${can(['admin']) && S.user.roles.includes('admin') ? '' : '<span class="tiny">(solo un administrador puede cambiarlas)</span>'}</label>
+    <label class="row" style="gap:12px;margin:6px 0"><span class="switch"><input type="checkbox" id="fcLl" ${x.permite_llevar !== false ? 'checked' : ''} ${S.user.roles.includes('admin') ? '' : 'disabled'}><span></span></span> 🥡 Se puede pedir <b>para llevar</b></label>
+    <label class="row" style="gap:12px;margin:6px 0"><span class="switch"><input type="checkbox" id="fcPe" ${x.permite_peticion !== false ? 'checked' : ''} ${S.user.roles.includes('admin') ? '' : 'disabled'}><span></span></span> 💬 Se permiten <b>peticiones especiales</b> y notas por plato</label>`;
   if (tipo === 'categoria') campos += `<label class="f">¿Cómo la prepara la cocina?</label>
     <div class="col" style="gap:8px">
       <label class="method ${x.preparacion === 'masivo' ? 'on' : ''}" style="padding:12px"><input type="radio" name="fcPrep" value="masivo" ${x.preparacion === 'masivo' ? 'checked' : ''} style="accent-color:var(--accent)"> <b>🍲 Masiva</b> <span class="tiny muted">— la cocina ve el total de platos (plato del día, grill, vegetariano, guarniciones)</span></label>
@@ -1790,14 +1895,14 @@ function formCat(tipo, id, padre) {
     const p = { id: id || null, nombre: $('#fcN').value.trim(), orden: +$('#fcO').value || 0, activo: $('#fcA').checked };
     if (!p.nombre) return toast('Falta el nombre', 'err');
     if (tipo !== 'plato') p.emoji = $('#fcE').value.trim();
-    if (tipo === 'tiempo') { p.hora_corte = $('#fcH').value || null; p.dias_antes = +$('#fcD').value; }
+    if (tipo === 'tiempo') { p.hora_corte = $('#fcH').value || null; p.dias_antes = +$('#fcD').value; p.permite_llevar = $('#fcLl').checked; p.permite_peticion = $('#fcPe').checked; }
     if (tipo === 'categoria') { p.tiempo_id = $('#fcP').value; p.descripcion = $('#fcCd').value.trim(); p.preparacion = $('input[name=fcPrep]:checked')?.value || 'especial'; }
     if (tipo === 'plato') { p.precio = +$('#fcPr').value || 0; p.descripcion = $('#fcDs').value.trim(); p.tipo = $('#fcT').value; p.categoria_id = $('#fcP').value; }
-    try { await rpc('bistro_catalogo_guardar', { p_tipo: tipo, p }); closeModal(); toast('Guardado', 'ok'); S.menu = null; drawCatalogo(); } catch (e) { toast(errMsg(e), 'err'); }
+    try { const r = await rpc('bistro_catalogo_guardar', { p_tipo: tipo, p }); closeModal(); toast('Guardado', 'ok'); S.menu = null; recargarMenu(tipo === 'plato' && !id ? r.id : null); } catch (e) { toast(errMsg(e), 'err'); }
   };
   if (id) $('#fcDel', ov).onclick = async () => {
     if (!await confirmar('¿Eliminar?', tipo === 'plato' ? 'El plato se eliminará del catálogo. Los pedidos anteriores conservan su nombre y precio.' : 'Se eliminará junto con todo lo que contiene. Si solo quieres ocultarlo, desactívalo.', 'Eliminar', 'danger')) return;
-    try { await rpc('bistro_catalogo_eliminar', { p_tipo: tipo, p_id: id }); closeAllModals(); toast('Eliminado'); S.menu = null; drawCatalogo(); } catch (e) { toast(errMsg(e), 'err'); }
+    try { await rpc('bistro_catalogo_eliminar', { p_tipo: tipo, p_id: id }); closeAllModals(); toast('Eliminado'); S.menu = null; recargarMenu(); } catch (e) { toast(errMsg(e), 'err'); }
   };
 }
 
@@ -2008,7 +2113,7 @@ function csvReporte(tipo) {
    las funciones de Supabase (bistro_supabase.sql).
    ===================================================================== */
 const Demo = (() => {
-  const KEY = 'bistro_demo_v11';
+  const KEY = 'bistro_demo_v15';
   let db;
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Math.random().toString(36).slice(2) + Date.now().toString(36));
   const now = () => new Date().toISOString();
@@ -2018,9 +2123,9 @@ const Demo = (() => {
 
   function seed() {
     // Menú base (mismo que menu_inicial.sql)
-    const MENU_BASE = [{"nombre": "Desayuno", "emoji": "☀️", "corte": "06:00", "orden": 1, "cats": [{"nombre": "Desayuno", "emoji": "🍳", "desc": "Favor solicitar antes de las 6:00 a. m.", "items": [["Gallo pinto", "", 700, "principal"], ["Omelette sin olores", "", 1500, "principal"], ["Omelette con olores", "", 1500, "principal"], ["Empanada rellena de carne mechada", "", 1000, "principal"], ["Barra de frutas", "", 1150, "principal"], ["Plátano maduro", "", 200, "guarnicion"], ["Huevos revueltos", "", 500, "guarnicion"], ["Huevos fritos vuelta y vuelta", "", 500, "guarnicion"], ["Huevos fritos bien cocidos", "", 500, "guarnicion"], ["Huevos con tomate y cebolla", "", 500, "guarnicion"], ["Queso natural", "", 500, "guarnicion"], ["Queso frito", "", 500, "guarnicion"], ["Natilla", "", 500, "guarnicion"], ["Tortillas (2 und)", "", 200, "guarnicion"], ["Salchichón", "", 500, "guarnicion"]]}]}, {"nombre": "Almuerzo", "emoji": "🍛", "corte": "10:00", "orden": 2, "cats": [{"nombre": "Plato del día", "prep": "masivo", "emoji": "🍲", "desc": "180 g – 200 g de proteína · ₡3 000 · incluye ensalada verde; la guarnición se cobra aparte", "items": [["Fajitas mixtas con cebolla y chile dulce salteadas", "Incluye ensalada verde", 3000, "principal"], ["Vegetariano: huevos rellenos con aguacate", "Incluye ensalada verde", 3000, "principal"]]}, {"nombre": "A la plancha", "prep": "masivo", "emoji": "🔥", "desc": "220 g – 250 g de proteína · incluye ensalada del día", "items": [["Pechuga de pollo", "", 3000, "principal"], ["Bistec de res", "", 3000, "principal"], ["Tilapia", "", 3000, "principal"]]}, {"nombre": "Arroz ejecutivo", "emoji": "🍤", "desc": "₡5 500 · incluye ensalada verde o especial del día y papas fritas", "items": [["Arroz con camarones", "", 5500, "principal"], ["Opción vegetariana: arroz jardinero mixto", "", 5500, "principal"]]}, {"nombre": "Mariscos", "emoji": "🦐", "desc": "₡5 500 · incluye ensalada verde o especial del día", "items": [["Ceviche de pescado", "Incluye chips", 5500, "principal"], ["Camarones en salsa de ajo", "Incluye pan de ajo", 5500, "principal"], ["Salmón", "Incluye patacones", 5500, "principal"]]}, {"nombre": "Pastas", "emoji": "🍝", "desc": "₡5 500 · incluye ensalada verde o especial del día", "items": [["Pasta con camarones en salsa roja", "Incluye pan de ajo", 5500, "principal"], ["Pasta con camarones en salsa blanca", "Incluye pan de ajo", 5500, "principal"], ["Opción vegetariana: ravioles de espinaca y queso", "", 5500, "principal"]]}, {"nombre": "Antojitos", "emoji": "🍔", "desc": "₡5 000", "items": [["Nachos mixtos (res y pollo)", "", 5000, "principal"], ["Hamburguesa de res (1/2 libra)", "Incluye papas fritas", 5000, "principal"], ["Opción vegetariana: hamburguesa vegetariana", "Incluye papas fritas", 5000, "principal"]]}, {"nombre": "Platillo tex mex", "emoji": "🌯", "desc": "₡5 500 · incluye ensalada verde", "items": [["Canasta de pollo", "", 5500, "principal"], ["Enchiladas de res", "", 5500, "principal"], ["Quesadillas mixtas (res y pollo)", "", 5500, "principal"]]}, {"nombre": "Ensalada del día", "prep": "masivo", "emoji": "🥗", "desc": "", "items": [["Ensalada verde", "Lechuga, tomate, pepino y zanahoria", 900, "principal"], ["Ensalada caprese", "", 900, "principal"]]}, {"nombre": "Guarniciones a elegir", "prep": "masivo", "emoji": "🍚", "desc": "", "items": [["Arroz blanco", "", 500, "guarnicion"], ["Frijoles rojos", "", 500, "guarnicion"], ["Chips", "", 200, "guarnicion"], ["Plátanos maduros", "", 200, "guarnicion"]]}, {"nombre": "Adicionales", "prep": "masivo", "emoji": "➕", "desc": "", "items": [["Puré de ayote", "", 900, "extra"], ["Picadillo de chayote con zanahoria", "", 600, "extra"]]}]}, {"nombre": "Tarde", "emoji": "🥪", "corte": "14:00", "orden": 3, "cats": [{"nombre": "Paninis y sándwich", "emoji": "🥪", "desc": "Solo para las tardes · lechuga, tomate, queso fresco y salsas", "items": [["Panini de pollo", "", 1800, "principal"], ["Panini de roast beef", "", 1800, "principal"], ["Sándwich de jamón y queso", "Pan cuadrado", 1200, "principal"]]}]}];
+    const MENU_BASE = [{"nombre": "Desayuno", "emoji": "☀️", "corte": "06:00", "orden": 1, "llevar": false, "peticion": false, "cats": [{"nombre": "Desayuno", "emoji": "🍳", "desc": "Favor solicitar antes de las 6:00 a. m.", "items": [["Gallo pinto", "", 700, "principal"], ["Omelette sin olores", "", 1500, "principal"], ["Omelette con olores", "", 1500, "principal"], ["Empanada rellena de carne mechada", "", 1000, "principal"], ["Barra de frutas", "", 1150, "principal"], ["Plátano maduro", "", 200, "guarnicion"], ["Huevos revueltos", "", 500, "guarnicion"], ["Huevos fritos vuelta y vuelta", "", 500, "guarnicion"], ["Huevos fritos bien cocidos", "", 500, "guarnicion"], ["Huevos con tomate y cebolla", "", 500, "guarnicion"], ["Queso natural", "", 500, "guarnicion"], ["Queso frito", "", 500, "guarnicion"], ["Natilla", "", 500, "guarnicion"], ["Tortillas (2 und)", "", 200, "guarnicion"], ["Salchichón", "", 500, "guarnicion"]]}]}, {"nombre": "Almuerzo", "emoji": "🍛", "corte": "10:00", "orden": 2, "cats": [{"nombre": "Plato del día", "prep": "masivo", "emoji": "🍲", "desc": "180 g – 200 g de proteína · ₡3 000 · incluye ensalada verde; la guarnición se cobra aparte", "items": [["Fajitas mixtas con cebolla y chile dulce salteadas", "Incluye ensalada verde", 3000, "principal"]]}, {"nombre": "Plato del día vegetariano", "prep": "masivo", "emoji": "🌱", "desc": "₡3 000 · incluye ensalada verde; la guarnición se cobra aparte", "items": [["Huevos rellenos con aguacate", "Incluye ensalada verde", 3000, "principal"]]}, {"nombre": "A la plancha", "prep": "masivo", "emoji": "🔥", "desc": "220 g – 250 g de proteína · incluye ensalada del día", "items": [["Pechuga de pollo", "", 3000, "principal"], ["Bistec de res", "", 3000, "principal"], ["Tilapia", "", 3000, "principal"]]}, {"nombre": "Arroz ejecutivo", "emoji": "🍤", "desc": "₡5 500 · incluye ensalada verde o especial del día y papas fritas", "items": [["Arroz con camarones", "", 5500, "principal"], ["Opción vegetariana: arroz jardinero mixto", "", 5500, "principal"]]}, {"nombre": "Mariscos", "emoji": "🦐", "desc": "₡5 500 · incluye ensalada verde o especial del día", "items": [["Ceviche de pescado", "Incluye chips", 5500, "principal"], ["Camarones en salsa de ajo", "Incluye pan de ajo", 5500, "principal"], ["Salmón", "Incluye patacones", 5500, "principal"]]}, {"nombre": "Pastas", "emoji": "🍝", "desc": "₡5 500 · incluye ensalada verde o especial del día", "items": [["Pasta con camarones en salsa roja", "Incluye pan de ajo", 5500, "principal"], ["Pasta con camarones en salsa blanca", "Incluye pan de ajo", 5500, "principal"], ["Opción vegetariana: ravioles de espinaca y queso", "", 5500, "principal"]]}, {"nombre": "Antojitos", "emoji": "🍔", "desc": "₡5 000", "items": [["Nachos mixtos (res y pollo)", "", 5000, "principal"], ["Hamburguesa de res (1/2 libra)", "Incluye papas fritas", 5000, "principal"], ["Opción vegetariana: hamburguesa vegetariana", "Incluye papas fritas", 5000, "principal"]]}, {"nombre": "Platillo tex mex", "emoji": "🌯", "desc": "₡5 500 · incluye ensalada verde", "items": [["Canasta de pollo", "", 5500, "principal"], ["Enchiladas de res", "", 5500, "principal"], ["Quesadillas mixtas (res y pollo)", "", 5500, "principal"]]}, {"nombre": "Ensalada del día", "prep": "masivo", "emoji": "🥗", "desc": "", "items": [["Ensalada verde", "Lechuga, tomate, pepino y zanahoria", 900, "principal"], ["Ensalada caprese", "", 900, "principal"]]}, {"nombre": "Guarniciones a elegir", "prep": "masivo", "emoji": "🍚", "desc": "", "items": [["Arroz blanco", "", 500, "guarnicion"], ["Frijoles rojos", "", 500, "guarnicion"], ["Chips", "", 200, "guarnicion"], ["Plátanos maduros", "", 200, "guarnicion"]]}, {"nombre": "Adicionales", "prep": "masivo", "emoji": "➕", "desc": "", "items": [["Puré de ayote", "", 900, "extra"], ["Picadillo de chayote con zanahoria", "", 600, "extra"]]}]}, {"nombre": "Tarde", "emoji": "🥪", "corte": "14:00", "orden": 3, "cats": [{"nombre": "Paninis y sándwich", "emoji": "🥪", "desc": "Solo para las tardes · lechuga, tomate, queso fresco y salsas", "items": [["Panini de pollo", "", 1800, "principal"], ["Panini de roast beef", "", 1800, "principal"], ["Sándwich de jamón y queso", "Pan cuadrado", 1200, "principal"]]}]}];
     const tiempos = [], categorias = [], platos = [];
-    MENU_BASE.forEach(t => { const tid = uid(); tiempos.push({ id: tid, nombre: t.nombre, emoji: t.emoji, hora_corte: t.corte + ':00', dias_antes: 0, orden: t.orden, activo: true });
+    MENU_BASE.forEach(t => { const tid = uid(); tiempos.push({ id: tid, nombre: t.nombre, emoji: t.emoji, hora_corte: t.corte + ':00', dias_antes: 0, orden: t.orden, activo: true, permite_llevar: t.llevar !== false, permite_peticion: t.peticion !== false });
       t.cats.forEach((c, ci) => { const cid = uid(); categorias.push({ id: cid, tiempo_id: tid, nombre: c.nombre, emoji: c.emoji, preparacion: c.prep || 'especial', descripcion: c.desc || null, orden: ci + 1, activo: true });
         c.items.forEach(([nombre, desc, precio, tipo], ii) => platos.push({ id: uid(), categoria_id: cid, nombre, descripcion: desc, precio, tipo, orden: ii + 1, activo: true })); }); });
     const T = { d: tiempos[0].id, a: tiempos[1].id };
@@ -2039,10 +2144,11 @@ const Demo = (() => {
     ].map(([n, a, c, u, r, m, h, e]) => ({ id: uid(), nombre: n, apellidos: a, correo: c, usuario: u, password: u ? 'demo1234' : null, metodo: m, roles: r, estado: e || 'activo', foto: avatarSVG(n, a, h), foto_v: 1, debe_cambiar: false, ps: r.includes('admin') ? '24681357' : null, creado: now() }));
     db = { seed: hoy(), cfg: { app_nombre: 'ASETICINO', subtitulo: 'Bistró', logo: null, color: '#2D4A6B', moneda: '₡', zona: 'America/Costa_Rica', sesion_dias: 60, pin_minutos: 10, dias_servicio: [1, 2, 3, 4, 5], semanas_adelante: 1, notificar_listo: false, webhook_url: '', app_url: '', empaque_activo: true, empaque_nombre: 'Empaque para llevar', empaque_precio: 200, empaque_modo: 'pedido', dominios_permitidos: ['empresa.com', 'legrand.com', 'legrand-ext.com'], requiere_aprobacion: false, modulo_cocina: 'activo', modulo_servicio: 'activo' },
       usuarios: users, sesiones: {}, pins: {},
-      tiempos, categorias, platos, disp: [], pedidos: [] };
+      tiempos, categorias, platos, disp: [], pedidos: [], feriados: [], avisos: [], semanas: [] };
     // menú publicado: esta semana y la próxima (todos los días)
     const ws = weekStart(new Date());
     for (let i = -7; i < 14; i++) { const d = addDays(ws, i); if (isoDow(d) > 5) continue; platos.forEach(p => { db.disp.push({ fecha: ymd(d), plato_id: p.id, precio: null, agotado: false }); }); }
+    for (let i = -7; i < 14; i += 7) db.semanas.push({ semana: ymd(addDays(ws, i)), estado: 'publicado', publicado: now() });
     // pedidos de hoy en distintos estados (para ver cocina y servicio)
     const f = hoy(), P = n => platos.find(p => p.nombre === n), U = n => users.find(u => u.nombre === n);
     const mk = (u, t, its, estado, pet, minAtras) => {
@@ -2055,11 +2161,11 @@ const Demo = (() => {
     mk('José', T.a, [['Camarones en salsa de ajo', 1], ['Ensalada verde', 1]], 'preparando', 'Sin cebolla, por favor', 11);
     mk('Sofía', T.a, [['Nachos mixtos (res y pollo)', 1]], 'pendiente', 'Salsa aparte', 4);
     mk('Kenneth', T.a, [['Salmón', 1]], 'listo', null, 15);
-    mk('María', T.a, [['Vegetariano: huevos rellenos con aguacate', 1], ['Chips', 1]], 'pendiente', null, 9);
+    mk('María', T.a, [['Huevos rellenos con aguacate', 1], ['Chips', 1]], 'pendiente', null, 9);
     mk('Laura', T.a, [['Pasta con camarones en salsa blanca', 1]], 'pendiente', null, 2);
     mk('María', T.d, [['Gallo pinto', 1], ['Huevos revueltos', 1], ['Natilla', 1]], 'entregado', null, 240);
     // historial: consumos entregados de las últimas 3 semanas
-    const menus = [[['Fajitas mixtas con cebolla y chile dulce salteadas', 1], ['Puré de ayote', 1]], [['Bistec de res', 1], ['Arroz blanco', 1]], [['Vegetariano: huevos rellenos con aguacate', 1]], [['Tilapia', 1], ['Frijoles rojos', 1]], [['Pasta con camarones en salsa blanca', 1], ['Ensalada verde', 1]]];
+    const menus = [[['Fajitas mixtas con cebolla y chile dulce salteadas', 1], ['Puré de ayote', 1]], [['Bistec de res', 1], ['Arroz blanco', 1]], [['Huevos rellenos con aguacate', 1]], [['Tilapia', 1], ['Frijoles rojos', 1]], [['Pasta con camarones en salsa blanca', 1], ['Ensalada verde', 1]]];
     for (let i = 1; i <= 21; i++) {
       const d = addDays(new Date(), -i); if (isoDow(d) > 5) continue; const fd = ymd(d);
       users.filter(u => u.estado === 'activo').forEach((u, k) => {
@@ -2079,6 +2185,8 @@ const Demo = (() => {
   const cfgPub = () => { const { webhook_url, app_url, ...c } = db.cfg; return c; };
   const estadoErr = u => { if (!u) err('NO_REGISTRADO'); if (u.estado === 'pendiente') err('PENDIENTE'); if (u.estado === 'rechazado') err('RECHAZADO'); if (u.estado === 'inactivo') err('INACTIVO'); };
   const sesion = u => { const t = uid() + uid(); const exp = new Date(Date.now() + db.cfg.sesion_dias * 864e5).toISOString(); db.sesiones[t] = { uid: u.id, expira: exp }; save(); return { token: t, expira: exp, usuario: uj(u) }; };
+  const lunD = f => ymd(weekStart(pd(f)));
+  const pubD = f => (db.semanas || []).some(x => x.semana === lunD(f) && x.estado === 'publicado');
   const tieneEspD = p => (p.items || []).some(i => i.preparacion === 'especial');
   const modActivo = () => db.cfg.modulo_cocina === 'activo' || db.cfg.modulo_servicio === 'activo';
   const pj = p => { const t = db.tiempos.find(x => x.id === p.tiempo_id), u = db.usuarios.find(x => x.id === p.usuario_id); return { tiene_especiales: tieneEspD(p), ...p, tiempo: t?.nombre, tiempo_emoji: t?.emoji, nombre: u.nombre, apellidos: u.apellidos, foto_v: u.foto_v }; };
@@ -2137,7 +2245,9 @@ const Demo = (() => {
     bistro_menu({ p_token, p_desde, p_hasta }) {
       const u = auth(p_token), all = u.roles.length > 0, act = x => all || x.activo !== false;
       return { tiempos: db.tiempos.filter(act).sort((a, b) => a.orden - b.orden), categorias: db.categorias.filter(act).sort((a, b) => a.orden - b.orden),
-        platos: db.platos.filter(act).sort((a, b) => a.orden - b.orden), disp: db.disp.filter(d => d.fecha >= p_desde && d.fecha <= p_hasta) };
+        platos: db.platos.filter(act).sort((a, b) => a.orden - b.orden), disp: db.disp.filter(d => d.fecha >= p_desde && d.fecha <= p_hasta && (all || pubD(d.fecha))),
+        semanas: all ? (db.semanas || []) : [],
+        feriados: (db.feriados || []).filter(f => f.fecha >= p_desde && f.fecha <= p_hasta), avisos: all ? (db.avisos || []) : [] };
     },
     bistro_catalogo_guardar({ p_token, p_tipo, p }) {
       req(auth(p_token), ['cocina']); const arr = { tiempo: db.tiempos, categoria: db.categorias, plato: db.platos }[p_tipo];
@@ -2153,13 +2263,27 @@ const Demo = (() => {
     },
     bistro_disponibilidad_guardar({ p_token, p_fechas, p_items }) {
       req(auth(p_token), ['cocina']);
-      p_fechas.forEach(f => { db.disp = db.disp.filter(d => d.fecha !== f); (p_items[f] || []).forEach(x => db.disp.push({ fecha: f, plato_id: x.plato_id, precio: x.precio ?? null, agotado: !!x.agotado })); });
+      p_fechas.forEach(f => { if ((db.feriados || []).some(x => x.fecha === f)) return; if (!(db.semanas || []).some(x => x.semana === lunD(f))) db.semanas.push({ semana: lunD(f), estado: 'borrador' }); db.disp = db.disp.filter(d => d.fecha !== f); (p_items[f] || []).forEach(x => db.disp.push({ fecha: f, plato_id: x.plato_id, precio: x.precio ?? null, agotado: !!x.agotado })); });
       save(); return { ok: true };
+    },
+    bistro_feriado_guardar({ p_token, p_fecha, p_valor, p_motivo }) {
+      req(auth(p_token), ['cocina']); db.feriados = (db.feriados || []).filter(f => f.fecha !== p_fecha); let n = 0;
+      if (p_valor) { db.feriados.push({ fecha: p_fecha, motivo: p_motivo }); db.disp = db.disp.filter(d => d.fecha !== p_fecha); n = db.pedidos.filter(p => p.fecha === p_fecha).length; db.pedidos = db.pedidos.filter(p => p.fecha !== p_fecha); }
+      save(); return { ok: true, pedidos_eliminados: n };
+    },
+    bistro_menu_semana_estado({ p_token, p_semana, p_estado }) {
+      req(auth(p_token), ['cocina']); const l = lunD(p_semana); db.semanas = (db.semanas || []).filter(x => x.semana !== l);
+      db.semanas.push({ semana: l, estado: p_estado, publicado: p_estado === 'publicado' ? now() : null }); save(); return { ok: true, semana: l, estado: p_estado };
+    },
+    bistro_menu_avisar({ p_token, p_semana }) {
+      const u = auth(p_token); req(u, ['cocina']); const n = db.usuarios.filter(x => x.estado === 'activo').length;
+      db.avisos = (db.avisos || []).filter(a => a.semana !== p_semana); db.avisos.push({ semana: p_semana, enviado: now(), destinatarios: n }); save();
+      mail(`${n} colaboradores (CCO)`, `🍽️ Ya está el menú de la semana del ${fCorta(p_semana)}`); return { ok: true, destinatarios: n };
     },
     bistro_agotado({ p_token, p_fecha, p_plato, p_agotado }) { req(auth(p_token), ['cocina', 'servicio']); const d = db.disp.find(x => x.fecha === p_fecha && x.plato_id === p_plato); if (d) d.agotado = p_agotado; save(); return { ok: true }; },
     bistro_guardar_pedido({ p_token, p }) {
       const u = auth(p_token), t = db.tiempos.find(x => x.id === p.tiempo_id && x.activo !== false); if (!t) err('TIEMPO_INVALIDO');
-      if (p.fecha < hoy()) err('FECHA_PASADA'); const c = corteDe(t, p.fecha); if (c && new Date() > c) err('CORTE');
+      if (p.fecha < hoy()) err('FECHA_PASADA'); if ((db.feriados || []).some(f => f.fecha === p.fecha)) err('FERIADO'); if (!pubD(p.fecha)) err('MENU_NO_PUBLICADO'); const c = corteDe(t, p.fecha); if (c && new Date() > c) err('CORTE');
       let ped = db.pedidos.find(x => x.usuario_id === u.id && x.fecha === p.fecha && x.tiempo_id === t.id);
       if (ped && ped.estado !== 'pendiente' && modActivo()) err('PEDIDO_EN_COCINA');
       if (ped) Object.assign(ped, { estado: 'pendiente', t_preparando: null, t_listo: null, t_sirviendo: null, t_entregado: null });
@@ -2170,7 +2294,7 @@ const Demo = (() => {
         return { id: uid(), plato_id: pl.id, nombre: pl.nombre, tipo: pl.tipo, categoria: cat.nombre, preparacion: cat.preparacion || 'especial', precio: Number(d.precio ?? pl.precio), cantidad: Math.max(1, i.cantidad | 0), nota: i.nota || null };
       });
       if (!ped) { ped = { id: uid(), numero: Math.max(0, ...db.pedidos.filter(x => x.fecha === p.fecha).map(x => x.numero)) + 1, usuario_id: u.id, fecha: p.fecha, tiempo_id: t.id, estado: 'pendiente', creado: now(), editado_servicio: false }; db.pedidos.push(ped); }
-      const cf = db.cfg;
+      const cf = db.cfg; if (t.permite_llevar === false) p.para_llevar = false; if (t.permite_peticion === false) { p.peticion = ''; items.forEach(i => i.nota = null); }
       if (p.para_llevar && cf.empaque_activo) items.push({ id: uid(), plato_id: null, nombre: cf.empaque_nombre, tipo: 'empaque', categoria: 'Para llevar', preparacion: 'masivo', precio: Number(cf.empaque_precio), cantidad: cf.empaque_modo === 'plato' ? Math.max(1, items.filter(i => i.tipo === 'principal').reduce((a, i) => a + i.cantidad, 0)) : 1, nota: null });
       Object.assign(ped, { items, para_llevar: !!p.para_llevar, peticion: (p.peticion || '').trim() || null, total: items.reduce((a, i) => a + i.precio * i.cantidad, 0), modificado: now() });
       save(); return pj(ped);
